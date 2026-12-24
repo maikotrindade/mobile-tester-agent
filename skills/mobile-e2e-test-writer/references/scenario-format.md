@@ -45,7 +45,7 @@ Design around these. They come from the backend's code and are not visible in it
 | `inputText` always replaces what the field holds | Give the full text the field should have, not an addition |
 | Text is typed as key presses | Use one line of printable ASCII. Accents, emoji and line breaks are refused |
 | `perceiveScreen` is cut at 6,000 characters | On very dense screens, give exact labels rather than descriptions |
-| No long press, pinch, drag, or rotation | Do not write steps that need them |
+| No pinch or rotation | Do not write steps that need them |
 | Endless animation or video blocks screen reading | The agent may act on an older screen |
 | The backend picks the first emulator, else the first device | Disconnect the others, or check `e2e.py doctor` |
 

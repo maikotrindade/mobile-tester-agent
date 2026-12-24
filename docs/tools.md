@@ -166,7 +166,17 @@ Swipes half a screen at a time, at most 15 times, until the element is on screen
 
 ---
 
-## 2b. `AppHealthTools` — crashes, ANRs and accessibility
+## 2b. `GestureTools` — press, double tap and drag
+
+Defined in [GestureTools.kt](../src/main/kotlin/agent/tool/mobile/test/GestureTools.kt). Targets are chosen like in `tap`: a ref or a selector, with the same `NOT_FOUND` and `AMBIGUOUS` results. All three list what changed on screen.
+
+* **`longPress(text, position = -1, durationMs = 1000)`** returns `OK: long-pressed '<match>'`.
+* **`doubleTap(text, position = -1)`** returns `OK: double-tapped '<match>'`.
+* **`drag(from, to)`** holds one element, moves it onto another and lets go. Returns `OK: dragged '<from>' onto '<to>'`.
+
+---
+
+## 2c. `AppHealthTools` — crashes, ANRs and accessibility
 
 Defined in [agent/tool/mobile/health/](../src/main/kotlin/agent/tool/mobile/health/).
 

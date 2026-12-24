@@ -25,7 +25,8 @@ from pathlib import Path
 BASE_URL = os.environ.get("MTA_URL", "http://localhost:8080")
 PASS, FAIL, UNPROVEN, INFRA = "PASS", "FAIL", "UNPROVEN", "INFRA"
 ACTIONS = {"tap", "tapByCoordinates", "inputText", "goBack", "swipeUp", "swipeDown",
-           "scrollVertically", "scrollHorizontally", "launchAppByPackage", "startTestingScenario"}
+           "scrollVertically", "scrollHorizontally", "launchAppByPackage", "startTestingScenario",
+           "longPress", "doubleTap", "drag"}
 VERDICT_RE = re.compile(r"Step[ \t]*(\d+)\b[ \t:*_.\-–—]*(PASS|FAIL)(?:ED)?\b[ \t:*_\-–—]*(.*)", re.I)
 ASSERT_RE = re.compile(r"\b(verify|check|confirm|assert|ensure|expect|visible|shown|displayed)", re.I)
 
