@@ -25,7 +25,9 @@ object CrashMonitor {
     private const val MAX_DETAIL = 300
 
     private var appPackage: String = ""
-    private var since: String? = null
+    /** Device time when the run started, in logcat's format. */
+    var since: String? = null
+        private set
     private val found = LinkedHashMap<String, AppProblem>()
 
     /** Call once the device is connected, before the app is launched. */

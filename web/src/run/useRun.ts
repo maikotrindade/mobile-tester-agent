@@ -72,6 +72,8 @@ export interface ReportManifest {
   usage: { totalTokens: number };
   toolCalls: Record<string, number>;
   videoChunks: string[];
+  /** File in the report folder with what the app logged. */
+  appLog?: string | null;
   events: ReportEvent[];
   /** Missing in reports written by an older backend. */
   mode?: 'scenario' | 'explore';

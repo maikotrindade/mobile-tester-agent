@@ -64,6 +64,7 @@ export function ReportBody({ manifest, children }: { manifest: ReportManifest; c
         {hasPath && (
           <p className={styles.exports}>
             <a href={runUrl(manifest.runId, 'flow')} download="flow.yaml">{t('reports.exportFlow')}</a>
+            {manifest.appLog && <a href={fileUrl(manifest.runId, manifest.appLog)} download="app-log.txt">{t('reports.appLog')}</a>}
             {findings.length > 0 && <a href={runUrl(manifest.runId, 'findings')} download="findings.md">{t('reports.exportFindings')}</a>}
           </p>
         )}
