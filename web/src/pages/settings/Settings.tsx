@@ -19,7 +19,7 @@ const loadSettings = () => ({
   maxAgentIterations: read('maxAgentIterations', '50'),
   maxOutputTokens: read('maxOutputTokens', ''),
   llmMaxAttempts: read('llmMaxAttempts', '3'),
-  parallelToolCalls: read('parallelToolCalls', 'true') === 'true',
+  parallelToolCalls: read('parallelToolCalls', 'false') === 'true',
   compressHistory: read('compressHistory', 'true') === 'true',
   compressionThreshold: read('compressionThreshold', '8000'),
   logsEnabled: read('logsEnabled', 'true') === 'true',
