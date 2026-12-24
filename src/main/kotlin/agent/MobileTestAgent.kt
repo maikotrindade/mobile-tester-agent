@@ -2,11 +2,13 @@
 
 package agent
 
+import agent.exploration.ExplorationTools
 import agent.model.MobileTesterConfig
 import agent.model.RunOptions
 import agent.persona.DeviceSetup
 import agent.persona.Persona
 import agent.persona.PersonaDevice
+import agent.prompt.EXPLORATION_PROMPT
 import agent.prompt.SCENARIO_PROMPT
 import agent.reporting.ReportRecorder
 import agent.reporting.ToolCall
@@ -57,17 +59,24 @@ object MobileTestAgent {
         return true
     }
 
-    /** One run at a time: they share the device, the report folder and the persona's settings. */
+    /** Runs the given steps, and reports each one as passed or failed. */
     suspend fun runAgent(
         goal: String,
         packageName: String,
         steps: List<String>,
         persona: Persona? = null,
         options: RunOptions = RunOptions()
-    ): String {
+    ): String = exclusive { run(goal, packageName, steps, persona, options, maxActions = null) }
+
+    /** Looks for problems on the way to [goal], with no steps. The findings are in the report. */
+    suspend fun explore(goal: String, packageName: String, persona: Persona?, maxActions: Int, options: RunOptions): String =
+        exclusive { run(goal, packageName, steps = emptyList(), persona, options, maxActions) }
+
+    /** One run at a time: they share the device, the report folder and the persona's settings. */
+    private suspend fun exclusive(block: suspend () -> String): String {
         if (!runLock.tryLock()) throw AgentBusyException()
         try {
-            return run(goal, packageName, steps, persona, options)
+            return block()
         } finally {
             personaDevice.restore()
             runLock.unlock()
@@ -79,15 +88,18 @@ object MobileTestAgent {
         packageName: String,
         steps: List<String>,
         persona: Persona?,
-        options: RunOptions
+        options: RunOptions,
+        maxActions: Int?
     ): String = supervisorScope {
+        val exploring = maxActions != null
         val appPackage = packageName
         val config = config
         val model = config.model
         val executor = model.createExecutor(config.llmMaxAttempts)
         val resultDeferred = CompletableDeferred<String>()
 
-        ReportRecorder.startRun(goal, appPackage, steps, config, persona?.id, options)
+        val mode = if (exploring) "explore" else "scenario"
+        ReportRecorder.startRun(goal, appPackage, steps, config, persona?.id, options, mode)
         AdbUtils.connectDevice()
         val deviceSetup = persona?.let { personaDevice.apply(it, appPackage) }
         CrashMonitor.start(appPackage)
@@ -99,15 +111,17 @@ object MobileTestAgent {
         )
         val agentConfig = AIAgentConfig(
             prompt = prompt("mobileTester", llmParams) {
-                system(SCENARIO_PROMPT)
+                system(if (exploring) EXPLORATION_PROMPT else SCENARIO_PROMPT)
             },
             model = model.llm,
-            maxAgentIterations = config.maxAgentIterations
+            // Looking, acting and checking each cost a request and a tool call, plus room for the findings.
+            maxAgentIterations = maxOf(config.maxAgentIterations, (maxActions ?: 0) * 8)
         )
 
         val toolRegistry = ToolRegistry {
             tools(MobileTestTools())
             tools(AppHealthTools())
+            if (exploring) tools(ExplorationTools())
         }
 
         val agent = AIAgent(
@@ -179,9 +193,13 @@ object MobileTestAgent {
             appendLine("Goal: $goal")
             appendLine("App package (use this exact value for startTestingScenario): $appPackage")
             if (persona != null && deviceSetup != null) append(personaBrief(persona, deviceSetup))
-            appendLine("Steps:")
-            steps.forEachIndexed { idx, step ->
-                appendLine("Step ${idx + 1}. $step")
+            if (exploring) {
+                appendLine("Action budget: $maxActions actions (taps, swipes, typing, back). Looking at the screen is free.")
+            } else {
+                appendLine("Steps:")
+                steps.forEachIndexed { idx, step ->
+                    appendLine("Step ${idx + 1}. $step")
+                }
             }
         }
 

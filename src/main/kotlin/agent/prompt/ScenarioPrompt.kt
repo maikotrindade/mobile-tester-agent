@@ -24,7 +24,7 @@ val SCENARIO_PROMPT = """
       c) Recover if verify fails:
            - If NOT_VISIBLE, try swipeUp / swipeDown / wait(500), then verify again.
            - If NOT_FOUND, vary the selector (try synonyms, case, partial text) or switch selectorType.
-           - If AMBIGUOUS, retry tap with position=1, 2, … — do NOT re-search with different text.
+           - If AMBIGUOUS, nothing was tapped: retry with the listed position that fits the step.
            - If the app is gone or the launcher shows up, call checkAppHealth. A crash is a FAIL.
          Do not repeat the same failing action more than TWICE. After that, mark the step FAIL and continue.
 

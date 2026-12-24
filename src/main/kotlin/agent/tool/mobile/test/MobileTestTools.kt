@@ -2,8 +2,8 @@ package agent.tool.mobile.test
 
 import agent.tool.mobile.test.utils.AdbUtils
 import agent.tool.mobile.test.utils.PageNode
+import agent.tool.mobile.test.utils.TargetLookup
 import agent.tool.mobile.test.utils.UiAutomatorUtils
-import agent.tool.mobile.test.utils.UiMatchResult
 import ai.koog.agents.core.tools.annotations.LLMDescription
 import ai.koog.agents.core.tools.annotations.Tool
 import ai.koog.agents.core.tools.reflect.ToolSet
@@ -54,41 +54,41 @@ class MobileTestTools : ToolSet {
         "Find UI elements whose text, content-desc, or resource-id contains the given string (case-insensitive, partial). " +
                 "Use when you need to inspect candidates before tapping, or to verify presence. " +
                 "Search text may differ slightly from on-screen text (case, partial, synonym) — try variations if empty. " +
-                "Returns a list of matches (empty list = not found)."
+                "An exact match hides partial ones. Returns 'OK: <n> match(es)' with one match per line, 'NOT_FOUND: ...', or 'ERROR: ...'."
     )
     fun findUiElementsByText(
         @LLMDescription("Text fragment to search for (case-insensitive substring match). Required — must be non-empty.")
         text: String = "",
         @LLMDescription("Attribute to filter on: 'text', 'content-desc', 'resource-id', or 'any' (default).")
         selectorType: String = "any"
-    ): List<UiMatchResult> {
-        if (text.isBlank()) return emptyList()
-        return UiAutomatorUtils.findUiElementsByText(text, selectorType)
+    ): String {
+        if (text.isBlank()) return "ERROR: findUiElementsByText requires a non-empty 'text'"
+        val matches = UiAutomatorUtils.findUiElementsByText(text, selectorType)
+            ?: return UiAutomatorUtils.SCREEN_UNREADABLE
+        if (matches.isEmpty()) return "NOT_FOUND: no element matches '$text' (selectorType=$selectorType)"
+        return matches.withIndex().joinToString("\n", prefix = "OK: ${matches.size} match(es)\n") { (i, m) ->
+            "position=$i '${m.value}' at (${m.cx},${m.cy})"
+        }
     }
 
     @Tool
     @LLMDescription(
         "Tap a UI element by selector. Preferred over tapByCoordinates. " +
-                "Returns 'TAPPED: (x,y)' on success, 'NOT_FOUND: ...' if no match, " +
-                "'AMBIGUOUS: <n> matches — retry with position=<i>' if multiple matches and position is out of range. " +
-                "When ambiguous, retry with position=1, 2, ... — do not re-search with different text."
+                "Returns 'TAPPED: (x,y) on <match>', 'NOT_FOUND: ...', or 'AMBIGUOUS: ...' with the position of each match. " +
+                "Nothing is tapped when ambiguous: pick a position from the list and call again."
     )
     fun tap(
         @LLMDescription("Selector value (text, content-desc, or resource-id fragment). Required — must be non-empty.")
         text: String = "",
         @LLMDescription("Attribute to match on: 'text', 'content-desc', 'resource-id', or 'any' (default).")
         selectorType: String = "any",
-        @LLMDescription("0-based index when multiple elements match. Default 0 = first match.")
-        position: Int = 0
+        @LLMDescription("0-based index from an AMBIGUOUS result. Leave out on the first try.")
+        position: Int = -1
     ): String {
         if (text.isBlank()) return "ERROR: tap requires a non-empty 'text' selector"
-        val matches = UiAutomatorUtils.findUiElementsByText(text, selectorType)
-        return when {
-            matches.isEmpty() -> "NOT_FOUND: no element matches '$text' (selectorType=$selectorType)"
-            position !in matches.indices && matches.size > 1 ->
-                "AMBIGUOUS: ${matches.size} matches for '$text' — retry with position in 0..${matches.size - 1}"
-
-            else -> UiAutomatorUtils.tapByText(matches, position.coerceIn(0, matches.size - 1))
+        return when (val target = UiAutomatorUtils.findTarget(text, selectorType, position)) {
+            is TargetLookup.Problem -> target.message
+            is TargetLookup.Found -> UiAutomatorUtils.tapMatch(target.match)
         }
     }
 
@@ -118,6 +118,7 @@ class MobileTestTools : ToolSet {
     ): String {
         if (text.isBlank()) return "ERROR: verifyElementVisible requires a non-empty 'text' selector"
         val matches = UiAutomatorUtils.findUiElementsByText(text, selectorType)
+            ?: return UiAutomatorUtils.SCREEN_UNREADABLE
         return if (matches.isEmpty()) "NOT_VISIBLE: '$text' not on screen"
         else "VISIBLE: ${matches.size} match(es) for '$text'"
     }
@@ -134,6 +135,7 @@ class MobileTestTools : ToolSet {
     ): String {
         if (text.isBlank()) return "ERROR: verifyElementNotVisible requires a non-empty 'text' selector"
         val matches = UiAutomatorUtils.findUiElementsByText(text, selectorType)
+            ?: return UiAutomatorUtils.SCREEN_UNREADABLE
         return if (matches.isEmpty()) "OK: '$text' is not visible (as expected)"
         else "NOT_VISIBLE: '$text' is still visible (${matches.size} match(es))"
     }
