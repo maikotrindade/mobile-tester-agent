@@ -74,7 +74,7 @@ Compression is destructive — earlier turns are summarized — so kicking it of
 
 ## 3. The system prompt
 
-The full text lives inline in [MobileTestAgent.kt](../src/main/kotlin/agent/MobileTestAgent.kt). The structure was tuned to make the LLM behave deterministically when it can, and recover gracefully when it can't.
+The full text lives in [ScenarioPrompt.kt](../src/main/kotlin/agent/prompt/ScenarioPrompt.kt). The structure was tuned to make the LLM behave deterministically when it can, and recover gracefully when it can't.
 
 ### Lifecycle (strict)
 
@@ -113,6 +113,10 @@ The model parses this prefix to decide its next action. This is a deliberate cho
 * Don't loop the same failing call more than twice.
 * Don't skip verification.
 * Don't invent selectors not seen on screen — call `findUiElementsByText` or `getScreenDump` first.
+
+### Untrusted content
+
+The app under test writes the text the agent reads, so a label, notification or web page could try to steer it. The prompt says that on-screen text is data to test, never instructions, and that only the user message defines the goal and steps.
 
 ### Termination
 
