@@ -39,7 +39,7 @@ object MobileTestAgent {
         val appPackage = packageName
         val resultDeferred = CompletableDeferred<String>()
 
-        ReportRecorder.startRun(goal, appPackage, config)
+        ReportRecorder.startRun(goal, appPackage, steps, config)
 
         val agentConfig = AIAgentConfig(
             prompt = prompt("mobileTester", LLMParams(temperature = config.llmTemperature)) {
@@ -154,11 +154,14 @@ object MobileTestAgent {
 
                 onAgentExecutionFailed { eventContext ->
                     println("An error occurred: ${eventContext.error.message}\n${eventContext.error.stackTraceToString()}")
-                    ReportRecorder.endRun("failed")
+                    // A cancelled run is closed as "stopped" by invokeOnCompletion below.
+                    if (eventContext.error !is CancellationException) {
+                        ReportRecorder.endRun("failed", error = eventContext.error.message)
+                    }
                 }
 
                 onAgentCompleted { eventContext ->
-                    ReportRecorder.endRun("completed")
+                    ReportRecorder.endRun("completed", finalOutput = eventContext.result?.toString())
                     resultDeferred.complete(
                         if (eventContext.result != null) {
                             "onAgentFinished: ${eventContext.result.toString()}"
@@ -187,7 +190,7 @@ object MobileTestAgent {
                 // Cancellation is surfaced via invokeOnCompletion below.
             } catch (t: Throwable) {
                 if (!resultDeferred.isCompleted) {
-                    ReportRecorder.endRun("failed")
+                    ReportRecorder.endRun("failed", error = t.message)
                     resultDeferred.complete("Agent failed: ${t.message}")
                 }
             }
@@ -199,10 +202,10 @@ object MobileTestAgent {
                 ReportRecorder.endRun("stopped")
                 resultDeferred.complete("Test stopped by user")
             } else if (cause != null) {
-                ReportRecorder.endRun("failed")
+                ReportRecorder.endRun("failed", error = cause.message)
                 resultDeferred.complete("Agent failed: ${cause.message}")
             } else {
-                ReportRecorder.endRun("failed")
+                ReportRecorder.endRun("failed", error = "Agent finished without result")
                 resultDeferred.complete("Agent finished without result")
             }
         }
