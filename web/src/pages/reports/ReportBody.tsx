@@ -57,6 +57,13 @@ export function ReportBody({ manifest, children }: { manifest: ReportManifest; c
           {manifest.model && <div><dt>{t('reports.model')}</dt><dd><code>{manifest.model}</code></dd></div>}
           <div><dt>{t('reports.toolCalls')}</dt><dd>{number(toolCalls)}</dd></div>
           {manifest.usage.totalTokens > 0 && <div><dt>{t('reports.tokens')}</dt><dd>{number(manifest.usage.totalTokens)}</dd></div>}
+          {manifest.performance && (
+            <div>
+              <dt>{t('reports.slowFrames')}</dt>
+              <dd>{t('reports.slowFramesValue', { percent: Math.round((100 * manifest.performance.jankyFrames) / manifest.performance.frames), total: number(manifest.performance.frames) })}</dd>
+            </div>
+          )}
+          {typeof manifest.performance?.memoryMb === 'number' && <div><dt>{t('reports.memory')}</dt><dd>{number(manifest.performance.memoryMb)} MB</dd></div>}
         </dl>
         {status === 'completed' && !exploring && <p className={ui.help}>{t('reports.finishedNote')}</p>}
         {manifest.error && <p className={ui.error}><Icon name="alert" />{manifest.error}</p>}
