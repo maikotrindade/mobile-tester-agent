@@ -64,6 +64,8 @@ object MaestroFlow {
                     commands += "- tapOn:\n    ${selector(escape(it))}\n    optional: true"
                 }
                 "openLink" -> commands += "- openLink: ${quote(args["url"].orEmpty())}"
+                "setNetwork" -> commands += "- setAirplaneMode: ${if (args["online"] == "true") "disabled" else "enabled"}"
+                "rotateScreen" -> commands += "- setOrientation: ${if (args["orientation"].equals("landscape", true)) "LANDSCAPE_LEFT" else "PORTRAIT"}"
                 "goBack" -> commands += "- back"
                 "swipeUp" -> commands += swipe("50%,75%", "50%,15%")
                 "swipeDown" -> commands += swipe("50%,25%", "50%,85%")

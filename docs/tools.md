@@ -203,7 +203,17 @@ Opens a deep link or web address with `am start`. Returns `OK: opened <url>` wit
 
 ---
 
-## 2e. `AppHealthTools` — crashes, ANRs and accessibility
+## 2e. `DeviceTools` — network, rotation and background
+
+Defined in [DeviceTools.kt](../src/main/kotlin/agent/tool/mobile/test/DeviceTools.kt). `DeviceSettings` remembers the first value of every setting it changes and puts it back when the run ends, also when the run fails, is stopped, or the server shuts down.
+
+* **`setNetwork(online)`** switches airplane mode. Refused on a device connected over Wi-Fi, because it would cut the connection to it.
+* **`rotateScreen(orientation)`** asks for `landscape` or `portrait`. An app that locks its orientation does not turn, and the change list then says `No visible change.`
+* **`backgroundApp(durationMs = 2000)`** presses Home, waits, and brings the app back without restarting it. The change list shows what the app forgot.
+
+---
+
+## 2f. `AppHealthTools` — crashes, ANRs and accessibility
 
 Defined in [agent/tool/mobile/health/](../src/main/kotlin/agent/tool/mobile/health/).
 

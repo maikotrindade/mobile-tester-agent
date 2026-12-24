@@ -16,6 +16,8 @@ import agent.strategy.TestingStrategy
 import agent.tool.mobile.health.AppHealthTools
 import agent.tool.mobile.health.CrashMonitor
 import agent.tool.mobile.health.LoopGuard
+import agent.tool.mobile.test.DeviceSettings
+import agent.tool.mobile.test.DeviceTools
 import agent.tool.mobile.test.DialogTools
 import agent.tool.mobile.test.GestureTools
 import agent.tool.mobile.test.MobileTestTools
@@ -47,7 +49,7 @@ object MobileTestAgent {
     private val personaDevice = PersonaDevice()
 
     init {
-        Runtime.getRuntime().addShutdownHook(Thread(personaDevice::restore))
+        Runtime.getRuntime().addShutdownHook(Thread(::restoreDevice))
     }
 
     private var config: MobileTesterConfig = MobileTesterConfig()
@@ -61,6 +63,11 @@ object MobileTestAgent {
         if (job == null || !job.isActive) return false
         job.cancel(CancellationException("Stopped by user"))
         return true
+    }
+
+    private fun restoreDevice() {
+        DeviceSettings.restore()
+        personaDevice.restore()
     }
 
     /** Runs the given steps, and reports each one as passed or failed. */
@@ -82,7 +89,7 @@ object MobileTestAgent {
         try {
             return block()
         } finally {
-            personaDevice.restore()
+            restoreDevice()
             runLock.unlock()
         }
     }
@@ -134,6 +141,7 @@ object MobileTestAgent {
             tools(GestureTools())
             tools(DialogTools())
             tools(StateTools())
+            tools(DeviceTools())
             tools(AppHealthTools())
             if (exploring) tools(ExplorationTools())
         }
