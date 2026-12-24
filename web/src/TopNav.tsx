@@ -4,6 +4,7 @@ import ui from './ui.module.css';
 import { Icon, type IconName } from './Icon';
 import { useTheme } from './useTheme';
 import { useLanguage } from './i18n/useLanguage';
+import { reportStatus } from './run/reportStatus';
 import { useRun } from './run/useRun';
 
 type LastRun = 'running' | 'completed' | 'passed' | 'failed' | 'stopped';
@@ -19,7 +20,7 @@ function useLastRun(): LastRun | null {
   const { run, report } = useRun();
   if (run.phase === 'running') return 'running';
   if (run.phase === 'done' && (run.outcome === 'passed' || run.outcome === 'failed')) return run.outcome;
-  return report.state === 'ready' ? report.manifest.status : null;
+  return report.state === 'ready' ? reportStatus(report.manifest) : null;
 }
 
 const TopNav = () => {

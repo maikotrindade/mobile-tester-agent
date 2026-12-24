@@ -5,13 +5,27 @@ import type { Verdict } from './verdicts';
 export interface ReportEvent {
   index: number;
   timestamp: string;
-  type: 'tool' | 'screenshot' | 'log';
+  type: 'tool' | 'screenshot' | 'log' | 'crash';
   toolName?: string | null;
   args?: string | null;
   result?: string | null;
   resultPrefix?: string | null;
   screenshotPath?: string | null;
   message?: string | null;
+}
+
+export interface StepResult {
+  step: number;
+  text: string;
+  /** `MISSING` when the agent said nothing about the step. */
+  verdict: 'PASS' | 'FAIL' | 'MISSING';
+  reason: string;
+}
+
+export interface AssertionResult {
+  id: string;
+  passed: boolean;
+  detail: string;
 }
 
 export interface ReportManifest {
@@ -24,6 +38,15 @@ export interface ReportManifest {
   recordingEnabled: boolean;
   /** `completed` means the agent finished, not that every step passed. */
   status: 'running' | 'completed' | 'failed' | 'stopped';
+  /** Null during a run, and for an exploration, which has no steps to pass. */
+  outcome: 'PASSED' | 'FAILED' | 'INCONCLUSIVE' | null;
+  mode: 'scenario' | 'explore';
+  steps: StepResult[];
+  assertions: AssertionResult[];
+  error?: string | null;
+  model?: string | null;
+  usage: { totalTokens: number };
+  toolCalls: Record<string, number>;
   videoChunks: string[];
   events: ReportEvent[];
 }

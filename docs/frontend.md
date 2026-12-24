@@ -31,7 +31,7 @@ Defined in [web/src/App.tsx](../web/src/App.tsx) using `react-router-dom`:
 | Path | Component | Purpose |
 |---|---|---|
 | `/` | [Home](../web/src/pages/home/Home.tsx) | Author scenarios, list saved ones, run tests |
-| `/reports` | [Reports](../web/src/pages/reports/Reports.tsx) | Latest run: result, recording, event timeline |
+| `/reports` | [Reports](../web/src/pages/reports/Reports.tsx) | Latest run: result, cost, step verdicts, assertions, recording, event timeline |
 | `/settings` | [Settings](../web/src/pages/settings/Settings.tsx) | LLM / agent configuration |
 | `/about` | [About](../web/src/pages/about/About.tsx) | System overview + architecture diagram |
 
@@ -80,7 +80,7 @@ While a run is active the Run button becomes **Stop test**, which calls `POST /a
 
 ### Report polling
 
-`RunProvider` also polls `GET /api/report` (every 5 s, or 2 s during a run). The nav status, the backend status on the run board and the Reports page all read from it. The report status `completed` means the agent finished, so it is shown as *Finished*, not *Passed*.
+`RunProvider` also polls `GET /api/report` (every 5 s, or 2 s during a run). The nav status, the backend status on the run board and the Reports page all read from it. [reportStatus.ts](../web/src/run/reportStatus.ts) picks the word to show: the report's `outcome` when it is `PASSED` or `FAILED`, else its `status`. `completed` means the agent finished, so it is shown as *Finished*, not *Passed*. Step verdicts and [assertions](assertions.md) come from the report too, so they are still there after a reload.
 
 ---
 
