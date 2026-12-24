@@ -63,6 +63,7 @@ object MaestroFlow {
                     // The dialog may not come back in the next run, for example once a permission is granted.
                     commands += "- tapOn:\n    ${selector(escape(it))}\n    optional: true"
                 }
+                "openLink" -> commands += "- openLink: ${quote(args["url"].orEmpty())}"
                 "goBack" -> commands += "- back"
                 "swipeUp" -> commands += swipe("50%,75%", "50%,15%")
                 "swipeDown" -> commands += swipe("50%,25%", "50%,85%")

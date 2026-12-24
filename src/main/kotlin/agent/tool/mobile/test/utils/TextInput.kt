@@ -65,7 +65,7 @@ object TextInput {
             parts.mapIndexed { i, part -> (if (i > 0) "s" else "") + part + (if (i < parts.lastIndex) "%" else "") }
         }.joinToString("; ") { "input text " + shellQuote(it) }
 
-    private fun shellQuote(value: String) = "'" + value.replace("'", "'\\''") + "'"
+    fun shellQuote(value: String) = "'" + value.replace("'", "'\\''") + "'"
 
     /** Compares what was typed with what [field] shows. A password field only shows how long it is. */
     fun describe(selector: String, text: String, field: UiNode?): String {

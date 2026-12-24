@@ -19,6 +19,7 @@ import agent.tool.mobile.health.LoopGuard
 import agent.tool.mobile.test.DialogTools
 import agent.tool.mobile.test.GestureTools
 import agent.tool.mobile.test.MobileTestTools
+import agent.tool.mobile.test.StateTools
 import agent.tool.mobile.test.WaitTools
 import agent.tool.mobile.test.utils.AdbUtils
 import ai.koog.agents.core.agent.AIAgent
@@ -132,6 +133,7 @@ object MobileTestAgent {
             tools(WaitTools())
             tools(GestureTools())
             tools(DialogTools())
+            tools(StateTools())
             tools(AppHealthTools())
             if (exploring) tools(ExplorationTools())
         }
