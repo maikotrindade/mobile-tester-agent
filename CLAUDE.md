@@ -10,7 +10,7 @@ Full documentation lives in [docs/](docs/). Start there for anything non-trivial
 |---|---|
 | [docs/architecture.md](docs/architecture.md) | Runtime topology, request lifecycle, module map |
 | [docs/getting-started.md](docs/getting-started.md) | Prerequisites, env, first run |
-| [docs/api.md](docs/api.md) | `POST /run-test`, `POST /stop-test`, `GET /models`, `POST /api-keys`, `POST /config` payloads + errors |
+| [docs/api.md](docs/api.md) | `POST /run-test`, `POST /stop-test`, `GET /models`, `POST /api-keys`, `POST /config`, `POST /validate-test`, `GET /runs` payloads + errors |
 | [docs/assertions.md](docs/assertions.md) | Code-decided checks on a run: types, selectors, scoring |
 | [docs/ai-agent.md](docs/ai-agent.md) | `MobileTestAgent`, strategy graph, system prompt, models |
 | [docs/tools.md](docs/tools.md) | Tool catalog, status-prefix convention, utility layer |
@@ -26,6 +26,8 @@ src/main/kotlin/
 │   └── model/                 # AgentRequest, MobileTesterConfigAPI (wire DTOs)
 └── agent/
     ├── MobileTestAgent.kt     # Singleton — builds & runs the Koog AIAgent
+    ├── assertion/             # Assertion types, evaluation, independent final-screen read
+    ├── reporting/             # ReportRecorder, RunStore (history), redaction, compare, Markdown
     ├── strategy/              # TestingStrategy.kt — Koog graph
     ├── executor/              # ModelCatalog (providers, models, clients), ApiKeys
     ├── model/                 # MobileTesterConfig, TestScenarioReport
@@ -73,6 +75,8 @@ These behaviors are load-bearing — see [docs/ai-agent.md](docs/ai-agent.md) an
 
 - **Status-prefixed tool returns.** Every `@Tool` returns a `String` starting with one of `OK | TAPPED | VISIBLE | NOT_VISIBLE | NOT_FOUND | AMBIGUOUS | ERROR | TIMEOUT`. The system prompt tells the LLM to pattern-match the prefix. Preserve this when adding tools — return strings, never throw.
 - **Device serial pinning.** `AdbUtils.runAdb()` injects `-s <serial>` after `connectDevice()` picks a target. Don't bypass it with raw `ProcessBuilder("adb", …)` calls.
+- **Agent finished ≠ test passed.** `status` says what happened to the agent, `outcome` whether the test passed. Show or gate on `outcome`. Missing evidence is never a pass.
+- **Reports are redacted on write** by `ReportRecorder`. Text that leaves the run another way (console, response) goes through `ReportRecorder.redact`. Screenshots are not masked.
 - **Compression threshold of 8000 tokens** (`DEFAULT_COMPRESSION_THRESHOLD`), adjustable in Settings. Lower values trigger compression too aggressively and the agent forgets which step it's on.
 - **`startTestingScenario` once, first.** The system prompt forbids any "tap launcher to open the app" recovery — launch is handled programmatically. The agent stops immediately after the final-step summary; there is no explicit close step.
 - **`hideKeyboard` uses `KEYCODE_BACK` (4)**, not `KEYCODE_ESCAPE`. Empirically required on the target device; documented inline.
