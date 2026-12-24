@@ -2,7 +2,13 @@
 
 package agent
 
+import agent.exploration.ExplorationTools
 import agent.model.MobileTesterConfig
+import agent.model.RunOptions
+import agent.persona.DeviceSetup
+import agent.persona.Persona
+import agent.persona.PersonaDevice
+import agent.prompt.EXPLORATION_PROMPT
 import agent.prompt.SCENARIO_PROMPT
 import agent.reporting.ReportRecorder
 import agent.reporting.ToolCall
@@ -25,9 +31,19 @@ import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.supervisorScope
+import kotlinx.coroutines.sync.Mutex
 import kotlin.time.ExperimentalTime
 
+class AgentBusyException : IllegalStateException("A test is already running")
+
 object MobileTestAgent {
+    private val runLock = Mutex()
+    private val personaDevice = PersonaDevice()
+
+    init {
+        Runtime.getRuntime().addShutdownHook(Thread(personaDevice::restore))
+    }
+
     private var config: MobileTesterConfig = MobileTesterConfig()
     val currentConfig: MobileTesterConfig get() = config
     private var currentJob: Job? = null
@@ -41,15 +57,49 @@ object MobileTestAgent {
         return true
     }
 
-    suspend fun runAgent(goal: String, packageName: String, steps: List<String>): String = supervisorScope {
+    /** Runs the given steps, and reports each one as passed or failed. */
+    suspend fun runAgent(
+        goal: String,
+        packageName: String,
+        steps: List<String>,
+        persona: Persona? = null,
+        options: RunOptions = RunOptions()
+    ): String = exclusive { run(goal, packageName, steps, persona, options, maxActions = null) }
+
+    /** Looks for problems on the way to [goal], with no steps. The findings are in the report. */
+    suspend fun explore(goal: String, packageName: String, persona: Persona?, maxActions: Int, options: RunOptions): String =
+        exclusive { run(goal, packageName, steps = emptyList(), persona, options, maxActions) }
+
+    /** One run at a time: they share the device, the report folder and the persona's settings. */
+    private suspend fun exclusive(block: suspend () -> String): String {
+        if (!runLock.tryLock()) throw AgentBusyException()
+        try {
+            return block()
+        } finally {
+            personaDevice.restore()
+            runLock.unlock()
+        }
+    }
+
+    private suspend fun run(
+        goal: String,
+        packageName: String,
+        steps: List<String>,
+        persona: Persona?,
+        options: RunOptions,
+        maxActions: Int?
+    ): String = supervisorScope {
+        val exploring = maxActions != null
         val appPackage = packageName
         val config = config
         val model = config.model
         val executor = model.createExecutor(config.llmMaxAttempts)
         val resultDeferred = CompletableDeferred<String>()
 
-        ReportRecorder.startRun(goal, appPackage, steps, config)
+        val mode = if (exploring) "explore" else "scenario"
+        ReportRecorder.startRun(goal, appPackage, steps, config, persona?.id, options, mode)
         AdbUtils.connectDevice()
+        val deviceSetup = persona?.let { personaDevice.apply(it, appPackage) }
         CrashMonitor.start(appPackage)
         LoopGuard.start()
 
@@ -59,15 +109,17 @@ object MobileTestAgent {
         )
         val agentConfig = AIAgentConfig(
             prompt = prompt("mobileTester", llmParams) {
-                system(SCENARIO_PROMPT)
+                system(if (exploring) EXPLORATION_PROMPT else SCENARIO_PROMPT)
             },
             model = model.llm,
-            maxAgentIterations = config.maxAgentIterations
+            // Looking, acting and checking each cost a request and a tool call, plus room for the findings.
+            maxAgentIterations = maxOf(config.maxAgentIterations, (maxActions ?: 0) * 8)
         )
 
         val toolRegistry = ToolRegistry {
             tools(MobileTestTools())
             tools(AppHealthTools())
+            if (exploring) tools(ExplorationTools())
         }
 
         val agent = AIAgent(
@@ -85,9 +137,8 @@ object MobileTestAgent {
                 }
 
                 onToolCallStarting { eventContext ->
-                    println(
-                        "Tool called: tool ${eventContext.toolName}, args ${eventContext.toolArgs}"
-                    )
+                    val call = ReportRecorder.redact(ToolCall.of(eventContext.toolName, eventContext.toolArgs, ""))
+                    println("Tool called: tool ${call.name}, args ${call.args}")
                 }
 
                 onToolCallCompleted { eventContext ->
@@ -139,9 +190,14 @@ object MobileTestAgent {
         val testScenario = buildString {
             appendLine("Goal: $goal")
             appendLine("App package (use this exact value for startTestingScenario): $appPackage")
-            appendLine("Steps:")
-            steps.forEachIndexed { idx, step ->
-                appendLine("Step ${idx + 1}. $step")
+            if (persona != null && deviceSetup != null) append(personaBrief(persona, deviceSetup))
+            if (exploring) {
+                appendLine("Action budget: $maxActions actions (taps, swipes, typing, back). Looking at the screen is free.")
+            } else {
+                appendLine("Steps:")
+                steps.forEachIndexed { idx, step ->
+                    appendLine("Step ${idx + 1}. $step")
+                }
             }
         }
 
@@ -172,12 +228,19 @@ object MobileTestAgent {
             }
         }
         try {
-            resultDeferred.await()
+            ReportRecorder.redact(resultDeferred.await())
         } finally {
             LoopGuard.finish()
             currentJob = null
             executor.close()
         }
+    }
+
+    private fun personaBrief(persona: Persona, setup: DeviceSetup) = buildString {
+        appendLine("Persona: ${persona.name}. ${persona.profile}")
+        appendLine("The phone is set up for this persona: ${setup.applied.joinToString().ifEmpty { "nothing could be changed" }}.")
+        if (setup.skipped.isNotEmpty()) appendLine("This phone did not accept: ${setup.skipped.joinToString()}.")
+        appendLine("On-screen text may be in another language than the steps: match elements by meaning.")
     }
 
     fun updateConfiguration(newConfig: MobileTesterConfig) {

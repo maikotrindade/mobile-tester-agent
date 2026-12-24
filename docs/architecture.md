@@ -70,7 +70,7 @@ sequenceDiagram
         Strat->>LLM: nodeCallLLM (request next action)
         alt LLM returns tool calls
             LLM-->>Strat: tool_calls[]
-            Strat->>Tools: nodeExecuteToolMultiple (parallel)
+            Strat->>Tools: nodeExecuteToolMultiple
             Tools->>Target: platform-specific UI interaction
             Target-->>Tools: stdout / OK | NOT_FOUND | …
             Tools-->>Strat: ReceivedToolResult[]

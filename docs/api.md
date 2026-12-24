@@ -19,6 +19,10 @@ Runs a single test scenario on the connected device. **Synchronous** — the res
 | `goal` | string | yes | Human-readable objective of the test |
 | `packageName` | string | yes | Platform-native app identifier — Android package id, iOS bundle id, or the bundle/package of a React Native app (e.g. `com.example.myapp`). Supplied by the caller; the backend has no hardcoded default and rejects the request with `400` if it is blank. |
 | `steps` | string[] | yes | Ordered list of natural-language steps the agent will execute |
+| `secrets` | string[] | no | Values to mask in the report, the logs and the response, such as a test password |
+| `persona` | string | no | Id of a [persona](#get-personas). The phone is set up for it during the run, then put back |
+
+Text typed into a password-like field, `password: value` pairs, `Authorization` values and URL queries are masked even when they are not listed. **Screenshots and recordings are not masked.**
 
 Defined in [server/model/AgentRequest.kt](../src/main/kotlin/server/model/AgentRequest.kt).
 
@@ -61,7 +65,65 @@ The format is enforced by the system prompt — see [ai-agent.md](ai-agent.md#sy
 | `400 Bad Request` | `goal` blank | `Missing goal` |
 | `400 Bad Request` | `packageName` blank | `Missing packageName` |
 | `400 Bad Request` | `steps` empty | `Missing steps` |
+| `400 Bad Request` | `persona` is not a known id | `Unknown persona: <id>` |
+| `409 Conflict` | Another run is in progress | `A test is already running` |
 | `500 Internal Server Error` | Agent throws | `Error: <ExceptionClass>: <message>` |
+
+---
+
+## `POST /explore`
+
+Explores the app toward a goal, with no steps, and records the problems it meets. **Synchronous**, like `/run-test`, and usually longer: set a client timeout of 20 minutes or more. `POST /stop-test` stops it.
+
+### Request body
+
+| Field | Type | Required | Description |
+|---|---|---|---|
+| `packageName` | string | yes | App to explore |
+| `goal` | string | if no `persona` | What to try to do. Defaults to the persona's goal |
+| `persona` | string | if no `goal` | Id from [`GET /personas`](#get-personas) |
+| `maxActions` | int | no | Action budget given to the agent, 5 to 100. Default 30 |
+| `secrets` | string[] | no | Values to mask in the report, the logs and the response |
+
+```bash
+curl -X POST http://localhost:8080/explore \
+  -H "Content-Type: application/json" \
+  -d '{ "packageName": "com.example.myapp", "persona": "large-text" }'
+```
+
+### Response
+
+`200 OK` with `status`, `summary`, `stuck`, `findings` and `problems` (crashes and ANRs logged by Android). `400` for an invalid request and `409` while another run is in progress.
+
+Each finding has a title, a severity, the steps to reproduce it, a screenshot, and its **evidence**, which the tools read and the model cannot set:
+
+| `evidence` | Meaning |
+|---|---|
+| `CRASH` | Android logged a crash or ANR, and the finding is about one |
+| `MEASURED` | It is about accessibility, and the audit finds an issue on that screen |
+| `TEXT_ON_SCREEN` | A text it quotes is on that screen |
+| `SCREENSHOT` | There is a picture to look at, nothing more |
+| `NONE` | Only the agent's word |
+
+Findings can be wrong and two runs differ. Read them before opening issues, and keep exploratory runs out of blocking CI checks.
+
+## `GET /report/findings`
+
+The findings of the latest report as Markdown, worst first, ready to paste into an issue tracker.
+
+---
+
+## `GET /personas`
+
+Lists the personas a run can use. Each one has an `id`, a `name`, a `profile`, a `goal`, and phone settings: `fontScale`, `darkTheme`, `highContrast` and `locale`. They are defined in [Persona.kt](../src/main/kotlin/agent/persona/Persona.kt).
+
+With a persona, the run:
+
+1. Reads the phone's current settings, then changes font size, theme, high contrast text and the language of the app under test. The per-app language needs Android 13 or later, and an app that ships that language.
+2. Tells the agent who the persona is, what the phone accepted and what it did not.
+3. Puts every setting back when the run ends, fails or is stopped, and when the server shuts down.
+
+A setting whose current value cannot be read is left alone. If the server is killed outright (`kill -9`, power loss) during a run, the settings stay changed: put them back in the phone's settings.
 
 ---
 
@@ -177,7 +239,7 @@ Each call replaces the **whole** configuration: a field left out goes back to it
 | `maxOutputTokens` | int or null | `null` | At least 256. `null` uses the default: 16000 for Anthropic, the client's own default elsewhere |
 | `maxAgentIterations` | int | `50` | From 1 to 200. Hard cap on agent steps before it gives up |
 | `llmMaxAttempts` | int | `3` | From 1 to 10. Tries per model request when the provider is busy or fails |
-| `parallelToolCalls` | boolean | `true` | Run tool calls from one reply at the same time |
+| `parallelToolCalls` | boolean | `false` | Run tool calls from one reply at the same time. Off keeps them in order, so a tap and a screen read cannot race |
 | `compressHistory` | boolean | `true` | Summarize earlier turns in long runs. Ignored for models that reject it |
 | `compressionThreshold` | int | `8000` | At least 2000. Token usage that triggers compression |
 | `logsEnabled` | boolean | `true` | Record tool calls in the report |

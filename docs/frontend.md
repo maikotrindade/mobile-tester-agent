@@ -95,7 +95,7 @@ While a run is active the Run button becomes **Stop test**, which calls `POST /a
 | `maxOutputTokens` | empty (model default) | ✅ |
 | `maxAgentIterations` | `50` | ✅ |
 | `llmMaxAttempts` | `3` | ✅ |
-| `parallelToolCalls` | `true` | ✅ |
+| `parallelToolCalls` | `false` | ✅ |
 | `compressHistory` | `true` | ✅ |
 | `compressionThreshold` | `8000` | ✅ |
 | `logsEnabled` | `true` | ✅ |
