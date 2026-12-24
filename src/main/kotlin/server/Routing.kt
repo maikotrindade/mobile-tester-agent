@@ -9,6 +9,7 @@ import agent.reporting.Redactor
 import agent.reporting.ReportRecorder
 import io.ktor.http.*
 import io.ktor.server.application.*
+import io.ktor.server.plugins.*
 import io.ktor.server.request.*
 import io.ktor.server.response.*
 import io.ktor.server.routing.*
@@ -18,6 +19,7 @@ import server.model.MobileTesterConfigAPI
 import server.model.modelsResponse
 import server.model.toMobileConfig
 import server.model.toRunOptions
+import server.model.validate
 
 fun Application.configureRouting() {
     routing {
@@ -27,14 +29,9 @@ fun Application.configureRouting() {
                 val goal = request.goal
                 val packageName = request.packageName
                 val stepsAsStrings = request.steps
-                if (goal.isBlank()) {
-                    return@post call.respondText("Missing goal", status = HttpStatusCode.BadRequest)
-                }
-                if (packageName.isBlank()) {
-                    return@post call.respondText("Missing packageName", status = HttpStatusCode.BadRequest)
-                }
-                if (stepsAsStrings.isEmpty()) {
-                    return@post call.respondText("Missing steps", status = HttpStatusCode.BadRequest)
+                val errors = request.validate().errors
+                if (errors.isNotEmpty()) {
+                    return@post call.respondText(errors.joinToString("\n"), status = HttpStatusCode.BadRequest)
                 }
                 val persona = request.persona?.let {
                     Personas.find(it)
@@ -60,6 +57,8 @@ fun Application.configureRouting() {
                 )
                 val result = MobileTestAgent.runAgent(goal, packageName, stepsAsStrings, persona, options)
                 call.respond(result)
+            } catch (e: BadRequestException) {
+                call.respondInvalidBody(e)
             } catch (e: AgentBusyException) {
                 call.respondText(e.message.orEmpty(), status = HttpStatusCode.Conflict)
             } catch (e: Exception) {
@@ -73,6 +72,14 @@ fun Application.configureRouting() {
 
         get("/personas") {
             call.respond(Personas.all)
+        }
+
+        post("/validate-test") {
+            try {
+                call.respond(call.receive<AgentRequest>().validate())
+            } catch (e: BadRequestException) {
+                call.respondInvalidBody(e)
+            }
         }
 
         post("/stop-test") {
@@ -127,4 +134,11 @@ fun Application.configureRouting() {
             }
         }
     }
+}
+
+/** Names the cause without quoting the body, which may hold secrets. */
+private suspend fun ApplicationCall.respondInvalidBody(e: BadRequestException) {
+    val cause = generateSequence<Throwable>(e) { it.cause }.last()
+    val reason = cause.message.orEmpty().lineSequence().first().substringBefore("JSON input").trim()
+    respondText("Invalid request body: $reason", status = HttpStatusCode.BadRequest)
 }
