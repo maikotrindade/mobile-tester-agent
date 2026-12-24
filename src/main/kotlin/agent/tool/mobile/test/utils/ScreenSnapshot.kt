@@ -139,13 +139,52 @@ object ScreenSnapshot {
     }
 }
 
+/** What changed between two reads of the screen, matched by ref. Position alone is not a change. */
+data class ScreenDiff(
+    val added: List<ScreenElement>,
+    val changed: List<ScreenElement>,
+    val removed: List<ScreenElement>
+) {
+    val isEmpty: Boolean get() = added.isEmpty() && changed.isEmpty() && removed.isEmpty()
+
+    fun render(maxChars: Int): String {
+        val lines = changed.map { "~ ${it.describe()}" } + added.map { "+ ${it.describe()}" }
+        val shown = lines.runningFold(0) { size, line -> size + line.length + 1 }.drop(1).count { it <= maxChars }
+        return buildList {
+            addAll(lines.take(shown))
+            if (shown < lines.size) add("… ${lines.size - shown} more changes. Call perceiveScreen for the full list.")
+            if (removed.isNotEmpty()) {
+                val names = removed.map { it.label }.filter { it.isNotEmpty() }.distinct()
+                val listed = names.take(MAX_REMOVED_NAMES).joinToString(", ") { "'${it.take(40)}'" }
+                add("- ${removed.size} gone" + if (listed.isEmpty()) "" else ": $listed" + if (names.size > MAX_REMOVED_NAMES) ", …" else "")
+            }
+        }.joinToString("\n")
+    }
+
+    companion object {
+        private const val MAX_REMOVED_NAMES = 6
+
+        fun between(before: List<ScreenElement>, after: List<ScreenElement>): ScreenDiff {
+            val old = before.associateBy { it.ref }
+            val kept = after.mapTo(mutableSetOf()) { it.ref }
+            return ScreenDiff(
+                added = after.filter { it.ref !in old },
+                changed = after.filter { now -> old[now.ref]?.let { it.value != now.value || it.states != now.states } == true },
+                removed = before.filter { it.ref !in kept }
+            )
+        }
+    }
+}
+
 /**
  * Gives elements their refs and keeps them across screen reads. An element keeps its ref while it can be
  * recognised with certainty; otherwise it gets a new one. Refs are never reused, so an old ref can
  * go missing but cannot point at something else.
  */
 class ScreenRefs {
-    private var current: List<ScreenElement> = emptyList()
+    /** The screen as last read. */
+    var current: List<ScreenElement> = emptyList()
+        private set
     private var lastRef = 0
 
     fun update(snapshot: List<ScreenElement>): List<ScreenElement> {

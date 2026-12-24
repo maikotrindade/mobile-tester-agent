@@ -23,7 +23,7 @@ class MobileTestTools : ToolSet {
                 "Connects ADB, wakes the screen, force-stops any stale instance, launches the package via monkey, " +
                 "then verifies the package is foreground. After this returns OK the app IS open — do NOT tap " +
                 "a launcher icon or home screen to open it. " +
-                "Returns 'OK: launched <package> (foreground confirmed)' or 'ERROR: ...'."
+                "Returns 'OK: launched <package> (foreground confirmed)' and what is on screen, or 'ERROR: ...'."
     )
     fun startTestingScenario(
         @LLMDescription("Android package name to launch, e.g. com.maikogram. Required.")
@@ -47,7 +47,7 @@ class MobileTestTools : ToolSet {
         Thread.sleep(200)
         val result = AdbUtils.launchAndVerify(appPackage)
         if (result.startsWith("OK")) scenarioStarted = true
-        return result
+        return UiAutomatorUtils.withChanges(result)
     }
 
     @Tool
@@ -89,7 +89,7 @@ class MobileTestTools : ToolSet {
         if (text.isBlank()) return "ERROR: tap requires a non-empty 'text' selector"
         return when (val target = UiAutomatorUtils.findTarget(text, selectorType, position)) {
             is TargetLookup.Problem -> target.message
-            is TargetLookup.Found -> UiAutomatorUtils.tapMatch(target.match)
+            is TargetLookup.Found -> UiAutomatorUtils.withChanges(UiAutomatorUtils.tapMatch(target.match))
         }
     }
 
@@ -103,7 +103,7 @@ class MobileTestTools : ToolSet {
         @LLMDescription("Y coordinate in pixels. Required — must be >= 0.") y: Int = -1
     ): String {
         if (x < 0 || y < 0) return "ERROR: tapByCoordinates requires non-negative x and y (got x=$x, y=$y)"
-        return UiAutomatorUtils.tapByCoordinates(x, y)
+        return UiAutomatorUtils.withChanges(UiAutomatorUtils.tapByCoordinates(x, y))
     }
 
     @Tool
@@ -203,6 +203,7 @@ class MobileTestTools : ToolSet {
         val (w, h) = UiAutomatorUtils.getScreenSize() ?: (1080 to 1920)
         return UiAutomatorUtils.scrollScreenVertically(distance = (h * 0.6).toInt(), durationMs = 300)
             .let { if (it.startsWith("OK")) "OK: swiped up on ${w}x${h}" else it }
+            .let(UiAutomatorUtils::withChanges)
     }
 
     @Tool
@@ -214,6 +215,7 @@ class MobileTestTools : ToolSet {
         val (w, h) = UiAutomatorUtils.getScreenSize() ?: (1080 to 1920)
         return UiAutomatorUtils.scrollScreenVertically(distance = -(h * 0.6).toInt(), durationMs = 300)
             .let { if (it.startsWith("OK")) "OK: swiped down on ${w}x${h}" else it }
+            .let(UiAutomatorUtils::withChanges)
     }
 
     @Tool
@@ -224,7 +226,7 @@ class MobileTestTools : ToolSet {
     fun scrollVertically(
         @LLMDescription("Pixels. Positive = up, negative = down.") distance: Int = 1000,
         @LLMDescription("Swipe duration in ms.") durationMs: Int = 300
-    ): String = UiAutomatorUtils.scrollScreenVertically(distance, durationMs)
+    ): String = UiAutomatorUtils.withChanges(UiAutomatorUtils.scrollScreenVertically(distance, durationMs))
 
     @Tool
     @LLMDescription(
@@ -233,7 +235,7 @@ class MobileTestTools : ToolSet {
     fun scrollHorizontally(
         @LLMDescription("Pixels. Positive = right, negative = left.") distance: Int = 1000,
         @LLMDescription("Swipe duration in ms.") durationMs: Int = 300
-    ): String = UiAutomatorUtils.scrollScreenHorizontally(distance, durationMs)
+    ): String = UiAutomatorUtils.withChanges(UiAutomatorUtils.scrollScreenHorizontally(distance, durationMs))
 
     @Tool
     @LLMDescription(
@@ -252,14 +254,15 @@ class MobileTestTools : ToolSet {
         if (text.isBlank()) return "ERROR: inputText requires a non-empty 'text' value"
         val result = UiAutomatorUtils.inputTextBySelector(fieldSelector, text, selectorType)
         if (result.startsWith("OK")) hideKeyboard()
-        return result
+        return UiAutomatorUtils.withChanges(result)
     }
 
     @Tool
     @LLMDescription("Press the Android back button. Returns 'OK: ...' or 'ERROR: ...'.")
     fun goBack(): String {
         val result = AdbUtils.runAdb("shell", "input", "keyevent", "4")
-        return if (result.contains("Error")) "ERROR: back failed: $result" else "OK: pressed back"
+        return if (result.contains("Error")) "ERROR: back failed: $result"
+        else UiAutomatorUtils.withChanges("OK: pressed back")
     }
 
     @Tool
@@ -289,7 +292,7 @@ class MobileTestTools : ToolSet {
             "shell", "monkey", "-p", packageName, "-c", "android.intent.category.LAUNCHER", "1"
         )
         return if (result.contains("Error") || result.contains("No activities")) "ERROR: launch failed: $result"
-        else "OK: launched $packageName"
+        else UiAutomatorUtils.withChanges("OK: launched $packageName")
     }
 
     private companion object {
