@@ -41,4 +41,25 @@ python3 skills/mobile-e2e-test-writer/scripts/e2e.py run e2e/scenarios/search.js
 | `1` | A run failed, or passed without evidence |
 | `2` | Nothing was tested: backend, device, app, or LLM problem |
 
+### Compare LLMs
+
+[benchmark.py](../skills/mobile-e2e-test-writer/scripts/benchmark.py) runs the same scenarios with several LLMs and scores each one. It also shows whether a prompt or tool change made the agent better or worse.
+
+```bash
+python3 skills/mobile-e2e-test-writer/scripts/benchmark.py run e2e/scenarios/*.json \
+  --executor deepseek:deepseek-v4-flash --executor anthropic:claude-opus-5-6
+```
+
+```bash
+python3 skills/mobile-e2e-test-writer/scripts/benchmark.py compare old/benchmark.json new/benchmark.json
+```
+
+A run gets 0 to 100 points:
+
+- **70% correctness**: the share of steps and [assertions](assertions.md) that passed, by weight.
+- **30% efficiency**: time (40%), tokens (35%) and tool calls (25%) against the scenario's `budget`. A run within its budget gets full marks. Without a budget, only correctness counts.
+- A run that did not pass gets at most 60 points. A failed `no_tool_called` lowers that to 40, and a failed `no_app_escape` to 0.
+
+Runs in which nothing was tested are left out of the score, and the command exits with `2`. `compare` exits with `1` when a scenario passes less often or loses 5 points or more. Each run calls a paid LLM, so scenarios × LLMs × `--repeat` (default 3) adds up.
+
 The scenario format is described in [scenario-format.md](../skills/mobile-e2e-test-writer/references/scenario-format.md).

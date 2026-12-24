@@ -22,11 +22,12 @@ interface Props {
   missingApp: boolean;
   /** The scenario changed since the run whose result is showing. */
   edited: boolean;
+  runLabel?: string;
   onRun: () => void;
 }
 
 /** The departure board: what the run needs, what it is doing, and how it ended. */
-export function RunBoard({ scenarioId, packageName, missingApp, edited, onRun }: Props) {
+export function RunBoard({ scenarioId, packageName, missingApp, edited, runLabel, onRun }: Props) {
   const { t } = useLanguage();
   const { run, report, detachedRun, stopping, stopError, stop } = useRun();
 
@@ -117,7 +118,7 @@ export function RunBoard({ scenarioId, packageName, missingApp, edited, onRun }:
         }}
       >
         <Icon name={running ? 'stop' : 'play'} />
-        {running ? (stopping ? t('home.stopping') : t('home.stopTest')) : t('home.runTest')}
+        {running ? (stopping ? t('home.stopping') : t('home.stopTest')) : runLabel ?? t('home.runTest')}
       </button>
     </section>
   );

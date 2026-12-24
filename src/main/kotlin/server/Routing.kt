@@ -4,10 +4,8 @@ import agent.AgentBusyException
 import agent.MobileTestAgent
 import agent.executor.ApiKeys
 import agent.executor.ModelProvider
-import agent.exploration.Findings
 import agent.model.RunOptions
 import agent.persona.Personas
-import agent.reporting.MaestroFlow
 import agent.reporting.Redactor
 import agent.reporting.ReportRecorder
 import io.ktor.http.*
@@ -103,21 +101,11 @@ fun Application.configureRouting() {
         }
 
         get("/report/flow") {
-            val report = ReportRecorder.snapshot()
-                ?: return@get call.respondText("No report available", status = HttpStatusCode.NotFound)
-            if (report.events.none { it.type == "tool" }) {
-                return@get call.respondText("The report has no actions: was logging disabled?", status = HttpStatusCode.NotFound)
-            }
-            call.respondText(MaestroFlow.of(report), ContentType.Text.Plain)
+            call.respondFlow(ReportRecorder.snapshot(), "No report available")
         }
 
         get("/report/findings") {
-            val report = ReportRecorder.snapshot()
-                ?: return@get call.respondText("No report available", status = HttpStatusCode.NotFound)
-            call.respondText(
-                Findings.toMarkdown(report.packageName, report.persona, report.findings, report.problems),
-                ContentType.Text.Plain
-            )
+            call.respondFindings(ReportRecorder.snapshot(), "No report available")
         }
 
         get("/personas") {

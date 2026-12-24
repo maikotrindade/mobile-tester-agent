@@ -28,6 +28,9 @@ jobs:
       - name: Run tests
         run: ./gradlew test --no-daemon
 
+      - name: Run E2E runner tests
+        run: python3 -m unittest discover skills/tests
+
       - name: Upload test report
         if: always()
         uses: actions/upload-artifact@v4

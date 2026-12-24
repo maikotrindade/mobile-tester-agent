@@ -2,106 +2,17 @@ import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import styles from './Reports.module.css';
 import ui from '../../ui.module.css';
-import { Icon, type IconName } from '../../Icon';
+import { Icon } from '../../Icon';
 import { useLanguage } from '../../i18n/useLanguage';
-import { useRun, type ReportManifest } from '../../run/useRun';
+import { useRun } from '../../run/useRun';
 import { usePageTitle } from '../../usePageTitle';
-import { Timeline } from './Timeline';
-import { fileUrl, formatDuration } from './format';
-
-type Status = ReportManifest['status'] | 'passed';
-
-const statusIcon: Record<Status, IconName> = {
-  running: 'play',
-  completed: 'dot',
-  passed: 'check',
-  failed: 'cross',
-  stopped: 'stop',
-};
-
-function ReportBody({ manifest }: { manifest: ReportManifest }) {
-  const { t, language } = useLanguage();
-  const { run, detachedRun, stopping, stopError, stop } = useRun();
-
-  // Step verdicts live only in this browser session; show them when they belong to this report.
-  const verdictRun =
-    run.phase === 'done' && run.verdicts.size > 0 &&
-    run.request.goal === manifest.scenario && run.request.packageName === manifest.packageName
-      ? run
-      : null;
-  const status: Status =
-    verdictRun?.outcome === 'passed' || verdictRun?.outcome === 'failed' ? verdictRun.outcome : manifest.status;
-
-  return (
-    <>
-      <div className={styles.summary}>
-        <p className={styles.status} data-status={status}>
-          <Icon name={statusIcon[status]} />{t(`status.${status}`)}
-        </p>
-        <dl className={styles.facts}>
-          <div className={styles.factWide}><dt>{t('reports.scenario')}</dt><dd>{manifest.scenario}</dd></div>
-          <div><dt>{t('reports.package')}</dt><dd><code>{manifest.packageName}</code></dd></div>
-          <div><dt>{t('reports.started')}</dt><dd>{new Date(manifest.startedAt).toLocaleString(language, { dateStyle: 'medium', timeStyle: 'short' })}</dd></div>
-          {manifest.endedAt && (
-            <div><dt>{t('reports.duration')}</dt><dd>{formatDuration(manifest.startedAt, manifest.endedAt)}</dd></div>
-          )}
-        </dl>
-        {status === 'completed' && <p className={ui.help}>{t('reports.finishedNote')}</p>}
-        {(run.phase === 'running' || detachedRun) && (
-          <button type="button" className={ui.button} aria-disabled={stopping || undefined} onClick={() => { if (!stopping) void stop(); }}>
-            <Icon name="stop" />{stopping ? t('home.stopping') : t('home.stopTest')}
-          </button>
-        )}
-        <div role="alert">
-          {stopError && <p className={ui.error}><Icon name="alert" />{t(stopError.key, stopError.vars)}</p>}
-        </div>
-      </div>
-
-      {verdictRun && (
-        <section aria-labelledby="verdicts-title">
-          <h2 id="verdicts-title">{t('reports.verdicts')}</h2>
-          <ol className={styles.verdicts}>
-            {verdictRun.request.steps.map((step, i) => {
-              const verdict = verdictRun.verdicts.get(i + 1);
-              return (
-                <li key={i}>
-                  <span className={styles.verdictNumber} data-verdict={verdict && (verdict.passed ? 'passed' : 'failed')}>{i + 1}</span>
-                  <span>{step}</span>
-                  <span className={styles.verdictResult} data-verdict={verdict && (verdict.passed ? 'passed' : 'failed')}>
-                    {verdict ? (
-                      <>
-                        <Icon name={verdict.passed ? 'check' : 'cross'} size={16} />
-                        <span><strong>{verdict.passed ? t('home.stepPassed') : t('home.stepFailed')}</strong>{verdict.reason && ` · ${verdict.reason}`}</span>
-                      </>
-                    ) : '—'}
-                  </span>
-                </li>
-              );
-            })}
-          </ol>
-        </section>
-      )}
-
-      {manifest.recordingEnabled && manifest.videoChunks.length > 0 && (
-        <section aria-labelledby="recording-title" className={styles.recording}>
-          <h2 id="recording-title">{t('reports.recording')}</h2>
-          <p id="recording-note" className={ui.help}>{t('reports.recordingNote')}</p>
-          {manifest.videoChunks.map((chunk, i) => (
-            <video key={chunk} controls muted preload="metadata" src={fileUrl(chunk)} aria-label={t('reports.recordingLabel', { number: i + 1 })} aria-describedby="recording-note" />
-          ))}
-        </section>
-      )}
-
-      {/* A new run starts with a fresh filter and fresh open rows. */}
-      <Timeline key={manifest.startedAt} manifest={manifest} />
-    </>
-  );
-}
+import { ReportBody } from './ReportBody';
+import { RunHistory } from './RunHistory';
 
 const Reports = () => {
   const { t } = useLanguage();
   usePageTitle(t('reports.title'));
-  const { report, refreshReport } = useRun();
+  const { run, report, detachedRun, stopping, stopError, stop, refreshReport } = useRun();
   const [refreshing, setRefreshing] = useState(false);
 
   const refresh = async () => {
@@ -133,7 +44,21 @@ const Reports = () => {
           <Link to="/" className={`${ui.button} ${ui.signal}`}>{t('reports.emptyCta')}</Link>
         </div>
       )}
-      {report.state === 'ready' && <ReportBody manifest={report.manifest} />}
+      {report.state === 'ready' && (
+        <>
+          <ReportBody manifest={report.manifest}>
+            {(run.phase === 'running' || detachedRun) && (
+              <button type="button" className={ui.button} aria-disabled={stopping || undefined} onClick={() => { if (!stopping) void stop(); }}>
+                <Icon name="stop" />{stopping ? t('home.stopping') : t('home.stopTest')}
+              </button>
+            )}
+            <div role="alert">
+              {stopError && <p className={ui.error}><Icon name="alert" />{t(stopError.key, stopError.vars)}</p>}
+            </div>
+          </ReportBody>
+          <RunHistory currentId={report.manifest.runId} refreshKey={`${report.manifest.runId} ${report.manifest.status}`} />
+        </>
+      )}
     </div>
   );
 };
