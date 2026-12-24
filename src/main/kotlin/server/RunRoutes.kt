@@ -1,7 +1,11 @@
 package server
 
 import agent.reporting.RunStore
+import agent.reporting.RunSummary
+import agent.reporting.compareRuns
 import agent.reporting.summary
+import agent.reporting.toMarkdown
+import agent.reporting.trendOf
 import io.ktor.http.*
 import io.ktor.server.application.*
 import io.ktor.server.response.*
@@ -11,19 +15,22 @@ import java.io.File
 /** History of past runs. [store] is resolved per request because it needs HOME_PATH. */
 fun Route.runRoutes(store: () -> RunStore) {
     get("/runs") {
-        val limit = call.queryParameters["limit"]?.let {
-            it.toIntOrNull()?.takeIf { n -> n > 0 }
-                ?: return@get call.respondText("limit must be a positive number", status = HttpStatusCode.BadRequest)
-        } ?: RunStore.MAX_RUNS
-        val scenario = call.queryParameters["scenario"]
-        val packageName = call.queryParameters["packageName"]
-        call.respond(
-            store().list()
-                .filter { scenario == null || it.scenario == scenario }
-                .filter { packageName == null || it.packageName == packageName }
-                .take(limit)
-                .map { it.summary() }
-        )
+        call.selectRuns(store())?.let { call.respond(it) }
+    }
+
+    get("/runs/trend") {
+        if (call.queryParameters["scenario"].isNullOrBlank()) {
+            return@get call.respondText("Missing scenario", status = HttpStatusCode.BadRequest)
+        }
+        call.selectRuns(store())?.let { call.respond(trendOf(it)) }
+    }
+
+    get("/runs/compare") {
+        val (baseline, current) = listOf("baseline", "current").map { name ->
+            store().find(call.queryParameters[name].orEmpty())
+                ?: return@get call.respondText("Run not found: $name", status = HttpStatusCode.NotFound)
+        }
+        call.respond(compareRuns(baseline, current))
     }
 
     get("/runs/{id}") {
@@ -31,11 +38,36 @@ fun Route.runRoutes(store: () -> RunStore) {
         call.respondManifest(dir, "Run not found")
     }
 
+    get("/runs/{id}/markdown") {
+        val run = store().find(call.parameters["id"].orEmpty())
+            ?: return@get call.respondText("Run not found", status = HttpStatusCode.NotFound)
+        call.respondText(run.toMarkdown(), ContentType.Text.Plain)
+    }
+
     get("/runs/{id}/file") {
         val dir = store().dir(call.parameters["id"].orEmpty())
             ?: return@get call.respondText("Run not found", status = HttpStatusCode.NotFound)
         call.respondRunFile(dir)
     }
+}
+
+/** The runs the query asks for, newest first. Answers the call and returns null when the query is wrong. */
+private suspend fun ApplicationCall.selectRuns(store: RunStore): List<RunSummary>? {
+    val limit = when (val raw = request.queryParameters["limit"]) {
+        null -> RunStore.MAX_RUNS
+        else -> raw.toIntOrNull()?.takeIf { it > 0 }
+    }
+    if (limit == null) {
+        respondText("limit must be a positive number", status = HttpStatusCode.BadRequest)
+        return null
+    }
+    val scenario = request.queryParameters["scenario"]
+    val packageName = request.queryParameters["packageName"]
+    return store.list()
+        .filter { scenario == null || it.scenario == scenario }
+        .filter { packageName == null || it.packageName == packageName }
+        .take(limit)
+        .map { it.summary() }
 }
 
 suspend fun ApplicationCall.respondManifest(runDir: File?, missing: String) {

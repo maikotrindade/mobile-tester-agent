@@ -1,11 +1,20 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import axios from 'axios';
 import { parseVerdicts } from './verdicts';
-import { RunCtx, type Message, type Report, type ReportManifest, type Run, type RunRequest } from './useRun';
+import { EXPLORATION, RunCtx, type Message, type Report, type ReportManifest, type Finding, type Run, type RunRequest } from './useRun';
 
-function describeError(err: unknown): Message {
+const TEST_MINUTES = 3;
+const EXPLORE_MINUTES = 20;
+
+interface Exploration {
+  status: ReportManifest['status'];
+  summary: string;
+  findings: Finding[];
+}
+
+function describeError(err: unknown, minutes = TEST_MINUTES): Message {
   if (!axios.isAxiosError(err)) return { key: 'home.errUnexpected' };
-  if (err.code === 'ECONNABORTED') return { key: 'home.errTimeout' };
+  if (err.code === 'ECONNABORTED') return { key: 'home.errTimeout', vars: { minutes } };
   if (err.response) {
     const { status, statusText, data } = err.response;
     const message =
@@ -39,6 +48,22 @@ function readResult(request: RunRequest, body: string): Run {
     outcome: 'unclear',
     message: { key: 'home.runUnclear' },
     summary: body.replace(/^onAgentFinished:\s*/, ''),
+  };
+}
+
+/** An exploration has no verdicts, so it never counts as passed. */
+function readExploration(request: RunRequest, { status, summary, findings }: Exploration): Run {
+  const done = { phase: 'done' as const, request, verdicts: new Map() };
+  if (status === 'stopped') return { ...done, outcome: 'stopped', message: { key: 'home.testStopped' } };
+  if (status === 'failed') return { ...done, outcome: 'error', message: { key: 'home.errAgent', vars: { message: summary } } };
+  const count = findings.length;
+  return {
+    ...done,
+    outcome: 'unclear',
+    message: count === 0 ? { key: 'explore.doneNone' }
+      : count === 1 ? { key: 'explore.doneOne' }
+      : { key: 'explore.done', vars: { count } },
+    summary,
   };
 }
 
@@ -83,15 +108,22 @@ export function RunProvider({ children }: { children: ReactNode }) {
   }, [running, refreshReport]);
 
   const start = useCallback(async (request: RunRequest) => {
+    const exploring = request.scenarioId === EXPLORATION;
     setStopError(null);
     setRun({ phase: 'running', request, startedAt: Date.now() });
     try {
-      const { goal, packageName, steps } = request;
-      const { data } = await axios.post('/api/run-test', { goal, packageName, steps }, { timeout: 3 * 60_000 });
+      const { goal, packageName, steps, persona, maxActions } = request;
+      if (exploring) {
+        const body = { goal, packageName, persona, maxActions };
+        const { data } = await axios.post<Exploration>('/api/explore', body, { timeout: EXPLORE_MINUTES * 60_000 });
+        setRun(readExploration(request, data));
+        return;
+      }
+      const { data } = await axios.post('/api/run-test', { goal, packageName, steps, persona }, { timeout: TEST_MINUTES * 60_000 });
       setRun(readResult(request, String(data)));
     } catch (err) {
       console.error('Test execution failed:', err);
-      setRun({ phase: 'done', request, outcome: 'error', verdicts: new Map(), message: describeError(err) });
+      setRun({ phase: 'done', request, outcome: 'error', verdicts: new Map(), message: describeError(err, exploring ? EXPLORE_MINUTES : TEST_MINUTES) });
     } finally {
       setStopping(false);
     }

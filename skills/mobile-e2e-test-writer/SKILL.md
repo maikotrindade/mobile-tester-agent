@@ -18,7 +18,7 @@ You write scenarios. A separate LLM agent inside mobile-tester-agent executes th
 3. **Ground every label.** Use only strings you saw in the source, in resource files, or in `e2e.py screen`. Never guess.
 4. **Android only.** The backend drives devices with ADB, so React Native apps are tested through their Android build. If asked for iOS, say it is not supported.
 5. **One run at a time.** The backend has a single device session and a single report. Never start runs in parallel.
-6. **Protect real data.** Runs perform real actions. Before any scenario that buys, sends, deletes, or touches a production account, or before using `--clear-data` on a device that is not a throwaway emulator, ask the user.
+6. **Protect real data.** Runs perform real actions. Before any scenario that buys, sends, deletes, or touches a production account, or before using `--clear-data` or `setup.clearData` on a device that is not a throwaway emulator, ask the user.
 7. **No secrets in scenario files.** Steps are sent to an LLM provider and logged. Use throwaway test accounts only.
 
 ## Workflow
@@ -74,7 +74,7 @@ One JSON file per journey in `e2e/scenarios/<journey>.json`, unless the reposito
 }
 ```
 
-`expect` and `expectAbsent` are checked by the script on the final screen, without an LLM. They are what stops a wrong PASS, so give every scenario at least one `expect` that is **only** true when the journey worked.
+`expect` and `expectAbsent` are checked by the script on the final screen, without an LLM. They are what stops a wrong PASS, so give every scenario at least one `expect` that is **only** true when the journey worked. Add `assertions` when the path matters too, for example that a button was never tapped.
 
 ```bash
 e2e.py validate e2e/scenarios/*.json
