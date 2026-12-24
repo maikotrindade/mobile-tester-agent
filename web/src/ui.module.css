@@ -1,0 +1,146 @@
+/* Shared controls. Every page uses these; none restyles them. */
+.button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  min-height: 2.75rem;
+  padding: 0.5rem 1rem;
+  border: 2px solid var(--control);
+  border-radius: var(--radius);
+  background: var(--surface);
+  color: var(--ink);
+  font-weight: 600;
+  text-decoration: none;
+  transition: background-color 150ms var(--ease), border-color 150ms var(--ease);
+}
+
+.button:hover {
+  background: var(--hover);
+  border-color: var(--ink);
+}
+
+.button:active {
+  transform: translateY(1px);
+}
+
+.primary {
+  border-color: var(--ink);
+  background: var(--ink);
+  color: var(--surface);
+}
+
+.primary:hover {
+  border-color: var(--link);
+  background: var(--link);
+}
+
+.signal,
+[data-theme='dark'] .primary {
+  border-color: var(--signal);
+  background: var(--signal);
+  color: var(--on-signal);
+}
+
+.signal:hover,
+[data-theme='dark'] .primary:hover {
+  border-color: var(--signal-hover);
+  background: var(--signal-hover);
+}
+
+.danger {
+  border-color: var(--bad);
+  color: var(--bad);
+}
+
+.danger:hover {
+  border-color: var(--bad);
+  background: var(--bad-soft);
+}
+
+.iconButton {
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  width: 2.5rem;
+  height: 2.5rem;
+  border: 2px solid transparent;
+  border-radius: var(--radius);
+  background: transparent;
+  color: var(--muted);
+  transition: background-color 150ms var(--ease);
+}
+
+.iconButton:hover {
+  background: var(--hover);
+  color: var(--ink);
+}
+
+.iconButton[aria-disabled='true'] {
+  opacity: 0.35;
+  cursor: not-allowed;
+}
+
+.iconButton[aria-disabled='true']:hover {
+  background: transparent;
+}
+
+.field {
+  display: grid;
+  gap: 0.375rem;
+  justify-items: start;
+}
+
+.label {
+  font-weight: 600;
+}
+
+.help {
+  max-width: 65ch;
+  color: var(--muted);
+  font-size: 0.9375rem;
+}
+
+.input {
+  width: 100%;
+  min-height: 2.75rem;
+  padding: 0.5rem 0.75rem;
+  border: 2px solid var(--control);
+  border-radius: var(--radius);
+  background: var(--surface);
+  color: var(--ink);
+}
+
+.input::placeholder {
+  color: var(--muted);
+  opacity: 1;
+}
+
+.input:hover {
+  border-color: var(--ink);
+}
+
+.input[aria-invalid='true'] {
+  border-color: var(--bad);
+}
+
+.error {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.375rem;
+  color: var(--bad);
+  font-weight: 600;
+}
+
+.error svg {
+  margin-top: 0.2em;
+}
+
+.hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}

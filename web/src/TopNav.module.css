@@ -1,171 +1,138 @@
-.nav {
-  background-color: var(--color-surface);
-  border-bottom: 1px solid var(--color-border);
-  width: 100%;
-  box-shadow: var(--shadow-sm);
+.band {
+  background: var(--band);
+  color: var(--band-ink);
+  border-bottom: 4px solid var(--band-edge);
 }
 
-.navContent {
+.content {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  justify-content: space-between;
-  max-width: 1400px;
+  gap: 0.25rem 2rem;
+  max-width: 80rem;
   margin: 0 auto;
-  height: 56px;
-  padding: 0 24px;
+  padding: 0.75rem 1.5rem 0.5rem;
+}
+
+.brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.625rem;
+  min-height: 2.5rem;
+  color: inherit;
+  font-size: 1.125rem;
+  font-weight: 800;
+  letter-spacing: -0.01em;
+  text-decoration: none;
+}
+
+.mark {
+  display: grid;
+  place-items: center;
+  width: 2rem;
+  height: 2rem;
+  border-radius: var(--radius);
+  background: #ffffff;
 }
 
 .links {
   display: flex;
-  align-items: center;
-  height: 100%;
+  flex-wrap: wrap;
+  gap: 0.25rem;
 }
 
 .link {
-  padding: 0 18px;
-  height: 100%;
-  display: flex;
+  display: inline-flex;
   align-items: center;
+  gap: 0.375rem;
+  min-height: 2.5rem;
+  padding: 0 0.75rem;
+  border-radius: var(--radius);
+  color: inherit;
+  font-weight: 600;
   text-decoration: none;
-  color: var(--color-text-muted);
-  font-weight: 500;
-  font-size: 0.92rem;
-  border-bottom: 2px solid transparent;
-  transition: color 0.15s ease, border-color 0.15s ease;
 }
 
 .link:hover {
-  color: var(--color-primary);
-  text-decoration: none;
+  background: var(--band-hover);
 }
 
-.link.active {
-  color: var(--color-primary);
-  border-bottom-color: var(--color-primary);
+.link[aria-current='page'] {
+  background: var(--band-current);
+  color: var(--band-current-ink);
 }
 
 .actions {
   display: flex;
-  align-items: center;
-  gap: 8px;
+  gap: 0.25rem;
+  margin-left: auto;
 }
 
-.iconButton {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 32px;
-  height: 32px;
-  background-color: transparent;
-  color: var(--color-text-muted);
-  border: 1px solid var(--color-border-strong);
-  border-radius: var(--radius-md);
-  cursor: pointer;
-  text-decoration: none;
-  transition: color 0.15s ease, border-color 0.15s ease, background-color 0.15s ease;
+.action {
+  display: inline-grid;
+  place-items: center;
+  width: 2.5rem;
+  height: 2.5rem;
+  border: 2px solid currentColor;
+  border-radius: var(--radius);
+  background: transparent;
+  color: inherit;
+  font-size: 0.875rem;
+  font-weight: 700;
 }
 
-.iconButton:hover {
-  color: var(--color-primary);
-  border-color: var(--color-primary);
-  background-color: var(--color-primary-soft);
-  text-decoration: none;
+.action:hover {
+  background: var(--band-hover);
 }
 
-.iconButton:focus,
-.iconButton:focus-visible {
-  outline: 2px solid var(--color-primary);
-  outline-offset: 2px;
-}
-
-.themeToggle {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  background-color: transparent;
-  color: var(--color-text-muted);
-  border: 1px solid var(--color-border-strong);
-  padding: 6px 12px;
-  border-radius: var(--radius-md);
-  font-size: 0.82rem;
-  font-weight: 500;
-  cursor: pointer;
-  transition: color 0.15s ease, border-color 0.15s ease, background-color 0.15s ease;
-}
-
-.themeToggle:hover {
-  color: var(--color-primary);
-  border-color: var(--color-primary);
-  background-color: var(--color-primary-soft);
-}
-
-.themeToggle:focus,
-.themeToggle:focus-visible {
-  outline: 2px solid var(--color-primary);
-  outline-offset: 2px;
-}
-
-.themeToggle svg {
-  display: block;
-  flex-shrink: 0;
-}
-
-.themeToggleLabel {
-  line-height: 1;
-}
-
-.statusDot {
-  display: inline-block;
-  width: 8px;
-  height: 8px;
+.pulse {
+  width: 0.625rem;
+  height: 0.625rem;
   border-radius: 50%;
-  margin-right: 8px;
-  background-color: #555;
-  flex-shrink: 0;
+  background: currentColor;
+  animation: pulse 1.2s ease-in-out infinite alternate;
 }
 
-.statusDotPass { background-color: #28a745; }
-.statusDotFail { background-color: #dc3545; }
-.statusDotNone { background-color: #555; }
-
-@media (max-width: 768px) {
-  .navContent {
-    height: 52px;
-    padding: 0 16px;
-  }
-
-  .link {
-    padding: 0 14px;
-    font-size: 0.88rem;
-  }
-
-  .themeToggle {
-    padding: 5px 10px;
-    font-size: 0.78rem;
+@keyframes pulse {
+  to {
+    opacity: 0.35;
   }
 }
 
-@media (max-width: 480px) {
-  .navContent {
-    height: 48px;
-    padding: 0 10px;
+@media (max-width: 52rem) {
+  .content {
+    column-gap: 0.5rem;
+    padding-inline: 1rem;
+  }
+
+  .nav {
+    order: 3;
+    width: 100%;
+  }
+
+  .links {
+    margin-inline: -0.5rem;
+    gap: 0;
   }
 
   .link {
-    padding: 0 10px;
-    font-size: 0.82rem;
+    padding: 0 0.5rem;
+  }
+}
+
+@media (max-width: 24rem) {
+  .link {
+    padding: 0 0.375rem;
+    font-size: 0.9375rem;
+  }
+}
+
+@media (forced-colors: active) {
+  .link[aria-current='page'] {
+    outline: 2px solid Highlight;
   }
 
-  .themeToggle {
-    padding: 5px 8px;
-  }
-
-  .themeToggleLabel {
-    display: none;
-  }
-
-  .iconButton {
-    width: 28px;
-    height: 28px;
+  .pulse {
+    background: CanvasText;
   }
 }

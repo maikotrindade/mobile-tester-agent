@@ -1,207 +1,123 @@
-.container {
-  background-color: var(--color-surface);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-lg);
-  padding: 28px 32px;
-  width: 100%;
-  max-width: 1400px;
-  box-shadow: var(--shadow-sm);
-}
-
-.container h1 {
-  font-size: 1.6rem;
-  font-weight: 600;
-  text-align: left;
-  color: var(--color-text);
-  margin-bottom: 24px;
-  padding-bottom: 16px;
-  border-bottom: 1px solid var(--color-border);
-}
-
-.formSection {
-  margin-bottom: 20px;
-}
-
-.formGroup {
-  margin-bottom: 18px;
-}
-
-.formGroup label {
-  display: block;
-  margin-bottom: 6px;
-  font-weight: 500;
-  font-size: 0.85rem;
-  color: var(--color-text-muted);
-}
-
-.checkboxLabel {
-  display: flex !important;
-  align-items: center;
-  gap: 10px;
-  margin-bottom: 6px;
-  font-size: 0.9rem;
-  color: var(--color-text);
-  cursor: pointer;
-}
-
-.formGroup select,
-.formGroup input[type="number"],
-.formGroup input[type="url"],
-.formGroup input[type="text"],
-.formGroup input[type="range"] {
-  width: 100%;
-  padding: 9px 12px;
-  border-radius: var(--radius-md);
-  border: 1px solid var(--color-border-strong);
-  background-color: var(--color-surface);
-  color: var(--color-text);
-  font-size: 0.9rem;
-  outline: none;
-  transition: border-color 0.15s ease, box-shadow 0.15s ease;
-}
-
-.formGroup select:focus,
-.formGroup input[type="number"]:focus,
-.formGroup input[type="url"]:focus,
-.formGroup input[type="text"]:focus {
-  border-color: var(--color-primary);
-  box-shadow: 0 0 0 3px var(--color-focus-ring);
-}
-
-.formGroup input[type="range"] {
-  -webkit-appearance: none;
-  appearance: none;
-  width: 100%;
-  height: 6px;
-  padding: 0;
-  background-color: var(--color-border);
-  outline: none;
-  border-radius: 999px;
-  border: none;
-}
-
-.formGroup input[type="range"]::-webkit-slider-thumb {
-  -webkit-appearance: none;
-  appearance: none;
-  width: 16px;
-  height: 16px;
-  background-color: var(--color-primary);
-  cursor: pointer;
-  border-radius: 50%;
-  border: 2px solid var(--color-surface);
-  box-shadow: var(--shadow-sm);
-}
-
-.formGroup input[type="range"]::-moz-range-thumb {
-  width: 16px;
-  height: 16px;
-  background-color: var(--color-primary);
-  cursor: pointer;
-  border-radius: 50%;
-  border: 2px solid var(--color-surface);
-}
-
-.formGroup input[type="checkbox"] {
-  -webkit-appearance: none;
-  appearance: none;
-  background-color: var(--color-surface);
-  margin: 0;
-  width: 1.05em;
-  height: 1.05em;
-  border: 1px solid var(--color-border-strong);
-  border-radius: 3px;
+.page {
   display: grid;
-  place-content: center;
-  cursor: pointer;
-  transition: background-color 0.15s ease, border-color 0.15s ease;
+  gap: 2rem;
+  max-width: 60rem;
 }
 
-.formGroup input[type="checkbox"]:hover {
-  border-color: var(--color-primary);
+.intro {
+  max-width: 65ch;
+  margin-top: 0.5rem;
+  color: var(--muted);
 }
 
-.formGroup input[type="checkbox"]:checked {
-  background-color: var(--color-primary);
-  border-color: var(--color-primary);
+.section {
+  position: relative;
+  min-width: 0;
+  padding-top: 1.25rem;
+  border: 0;
+  border-top: 4px solid var(--line);
 }
 
-.formGroup input[type="checkbox"]:checked::before {
-  content: "✓";
-  color: var(--color-primary-contrast);
-  font-weight: bold;
-  font-size: 0.78em;
-  line-height: 1;
+/* Floated so the legend sits inside the rule, in the left column. */
+.section legend {
+  float: left;
+  width: 14rem;
+  font-size: 1.25rem;
+  font-weight: 700;
+  line-height: 1.2;
 }
 
-.successMessage {
-  background-color: var(--color-success-soft);
-  border: 1px solid var(--color-success);
-  color: var(--color-success);
-  padding: 10px 12px;
-  border-radius: var(--radius-md);
-  margin-top: 16px;
-  font-size: 0.88rem;
-  text-align: center;
+.fields {
+  display: grid;
+  gap: 1.5rem;
+  margin-left: 16rem;
 }
 
-.temperatureInfo,
-.iterationInfo,
-.tokenInfo {
-  margin-top: 6px;
-  color: var(--color-text-subtle);
-  font-size: 0.78rem;
-  line-height: 1.4;
+.code {
+  font-family: var(--mono);
 }
 
-.buttonContainer {
+.short {
+  width: 8rem;
+}
+
+.rangeHead {
   display: flex;
-  justify-content: flex-end;
-  margin-top: 24px;
+  justify-content: space-between;
+  width: 100%;
 }
 
-.icon {
-  margin-right: 6px;
+.rangeHead output {
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
 }
 
-@media (max-width: 968px) {
-  .container {
-    padding: 20px;
-  }
-
-  .container h1 {
-    font-size: 1.4rem;
-  }
+.range {
+  width: 100%;
+  height: 1.75rem;
+  accent-color: var(--link);
+  cursor: pointer;
 }
 
-@media (max-width: 768px) {
-  .container {
-    padding: 16px;
-    border-radius: var(--radius-md);
-  }
+.check {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 0 0.75rem;
+  align-items: center;
+}
 
-  .container h1 {
-    font-size: 1.3rem;
-  }
+.check input {
+  width: 1.5rem;
+  height: 1.5rem;
+  accent-color: var(--link);
+  cursor: pointer;
+}
 
-  .buttonContainer {
-    justify-content: stretch;
-  }
+.check label {
+  font-weight: 600;
+  cursor: pointer;
+}
 
-  .buttonContainer > button {
+.check p {
+  grid-column: 2;
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 1rem;
+  padding-top: 1.25rem;
+  border-top: 4px solid var(--line);
+}
+
+.actions > div {
+  flex: 1 1 16rem;
+}
+
+.success {
+  display: flex;
+  gap: 0.375rem;
+  color: var(--ok);
+  font-weight: 600;
+}
+
+.success svg {
+  margin-top: 0.2em;
+}
+
+@media (max-width: 48rem) {
+  .section legend {
+    float: none;
     width: 100%;
-  }
-}
-
-@media (max-width: 480px) {
-  .container {
-    padding: 12px;
+    padding-top: 1rem;
   }
 
-  .formGroup {
-    margin-bottom: 14px;
+  .section {
+    padding-top: 0;
   }
 
-  .container h1 {
-    font-size: 1.2rem;
+  .fields {
+    margin: 1rem 0 0;
   }
 }

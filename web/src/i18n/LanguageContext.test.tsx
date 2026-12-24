@@ -24,7 +24,7 @@ describe('LanguageProvider t()', () => {
         <Probe keyName="nav.home" />
       </LanguageProvider>,
     );
-    expect(screen.getByTestId('val').textContent).toBe('Home');
+    expect(screen.getByTestId('val').textContent).toBe('Scenarios');
   });
 
   it('interpolates {variables}', () => {
@@ -34,7 +34,7 @@ describe('LanguageProvider t()', () => {
         <Probe keyName="home.savedScenarios" vars={{ count: 3 }} />
       </LanguageProvider>,
     );
-    expect(screen.getByTestId('val').textContent).toBe('Saved Scenarios (3)');
+    expect(screen.getByTestId('val').textContent).toBe('Saved scenarios (3)');
   });
 
   it('returns the key when not found', () => {
