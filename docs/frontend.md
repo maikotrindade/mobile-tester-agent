@@ -8,16 +8,16 @@ The dashboard is a single-page React app under [web/](../web/) that lets users a
 
 | Concern | Choice |
 |---|---|
-| Bundler / dev server | Vite 7 |
+| Bundler / dev server | Vite 8 |
 | UI library | React 19 + react-dom |
 | Routing | react-router-dom 7 (`BrowserRouter`) |
-| HTTP | axios 1.11 (for `/run-test`); native `fetch` (for `/config`) |
-| Persistence (scenarios) | Firebase 12 — Firestore |
-| Diagrams | mermaid 11 (rendered on the About page) |
+| HTTP | axios 1.23 (for `/run-test`); native `fetch` (for `/config`) |
+| Persistence (scenarios) | Firebase 13 — Firestore |
+| Diagrams | mermaid 13 (rendered on the About page) |
 | i18n | Custom lightweight context (English / French) |
 | Styling | CSS Modules per component, plus globals in `App.css` / `index.css` |
 | Theming | `data-theme` attribute on `<html>` + localStorage persistence |
-| Lint | eslint 9 + typescript-eslint + react-hooks/refresh plugins |
+| Lint | eslint 10 + typescript-eslint + react-hooks/refresh plugins |
 
 Configured in [web/package.json](../web/package.json), [web/vite.config.ts](../web/vite.config.ts), [web/tsconfig.json](../web/tsconfig.json), [web/eslint.config.js](../web/eslint.config.js).
 

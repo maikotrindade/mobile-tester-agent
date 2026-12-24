@@ -12,11 +12,11 @@ These render from [shields.io](https://shields.io) with hard-coded values. Bump 
 
 | Badge | Source | What to update |
 |---|---|---|
-| Kotlin | `img.shields.io/badge/Kotlin-2.3.0-...` | Bump version in URL when `build.gradle.kts` changes |
+| Kotlin | `img.shields.io/badge/Kotlin-2.5.0-...` | Bump version in URL when `build.gradle.kts` changes |
 | JDK | `img.shields.io/badge/JDK-21-...` | Bump if you change `jvmToolchain` |
-| Ktor | `img.shields.io/badge/Ktor-3.1.3-...` | Track `build.gradle.kts` |
-| Koog | `img.shields.io/badge/Koog-1.0.0-...` | Track `build.gradle.kts` |
-| Gradle | `img.shields.io/badge/Gradle-8.11+-...` | Bump if wrapper changes |
+| Ktor | `img.shields.io/badge/Ktor-3.6.3-...` | Track `build.gradle.kts` |
+| Koog | `img.shields.io/badge/Koog-1.5.0-...` | Track `build.gradle.kts` |
+| Gradle | `img.shields.io/badge/Gradle-9.9+-...` | Bump if wrapper changes |
 | React / Vite / TypeScript | `img.shields.io/badge/...` | Track `web/package.json` |
 | Firebase, Android, iOS, React Native | Platform tags | No update needed |
 | License: MIT | `img.shields.io/badge/License-MIT-...` | Confirm `LICENSE` exists at repo root |

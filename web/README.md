@@ -9,7 +9,7 @@ For the full design — pages, state, routing, theming, i18n, dev proxy — see 
 ## Stack
 
 - **React 19** + **react-router-dom 7**
-- **Vite 7** + **TypeScript 5.8**
+- **Vite 8** + **TypeScript 6.0**
 - **axios** (`POST /run-test`) + native `fetch` (`POST /config`)
 - **Firebase Firestore** — persists user-authored scenarios
 - **mermaid** — renders the architecture diagram on the About page

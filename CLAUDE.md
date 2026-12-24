@@ -36,14 +36,14 @@ docs/                          # Source of truth for design + API docs
 
 ## Backend stack
 
-- **JDK 21** (Amazon Corretto), Kotlin **2.3.0**, Gradle wrapper (8.11+)
-- **Ktor 3.1.3** (Netty) + `kotlinx.serialization`
-- **Koog Agents 1.0.0** — `AIAgent`, strategy DSL, `@Tool` reflection
+- **JDK 21** (Amazon Corretto), Kotlin **2.5.0**, Gradle wrapper (9.9+)
+- **Ktor 3.6.3** (Netty) + `kotlinx.serialization`
+- **Koog Agents 1.5.0** — `AIAgent`, strategy DSL, `@Tool` reflection
 - **dotenv-kotlin** — loads `.env` from project root
 
 ## Frontend stack
 
-- **React 19 + react-router-dom 7** on **Vite 7 + TypeScript 5.8**
+- **React 19 + react-router-dom 7** on **Vite 8 + TypeScript 6.0**
 - **axios** for `POST /run-test` and `POST /stop-test`, native `fetch` for `/config`
 - **Firebase Firestore** for scenario persistence
 - **mermaid** for architecture diagram on About page
@@ -56,7 +56,7 @@ All implement `ExecutorInfo` in `agent/executor/<provider>/`. Selected via `POST
 | `executorInfoId` | Class | Env var |
 |---|---|---|
 | `DeepSeekV4Flash` *(default)* | `DeepSeekV4FlashExecutor` | `DEEP_SEEK_KEY` |
-| `Gemini3Pro` | `Gemini3ProExecutor` (Gemini 3 Pro Preview) | `GEMINI_API_KEY` |
+| `Gemini3Pro` | `Gemini3ProExecutor` (Gemini 3.1 Pro Preview) | `GEMINI_API_KEY` |
 | `Opus47` | `Opus47Executor` (Claude Opus 4.7) | `CLAUDE_API_KEY` |
 | `GPT52Pro` | `GPT52ProExecutor` (OpenRouter GPT-5.2 Pro) | `OPEN_ROUTER` |
 | `QWEN36B` | `QWEN36BExecutor` (local Ollama, Qwen 3 0.6B) | — |

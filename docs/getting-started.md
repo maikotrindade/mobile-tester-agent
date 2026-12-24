@@ -12,7 +12,7 @@ A practical walkthrough: from a fresh clone to running your first AI-driven mobi
 | **Gradle Wrapper** | shipped (`./gradlew`) | Don't install Gradle globally |
 | **Android Platform Tools** | latest | Provides `adb`. On Linux: `sudo apt install adb`, on macOS: `brew install --cask android-platform-tools` |
 | **Android device or emulator** | API 26+ | Must be visible to `adb devices`. The agent prefers emulators when multiple are attached |
-| **Node.js** | 18+ | Required only if you want to run the frontend |
+| **Node.js** | 24.15+ | Required only if you want to run the frontend |
 | **An LLM API key** | — | At least one of: `GEMINI_API_KEY`, `CLAUDE_API_KEY`, `DEEP_SEEK_KEY`, `OPEN_ROUTER`. Or run Ollama locally |
 
 ### Verify Android tooling

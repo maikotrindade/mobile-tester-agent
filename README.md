@@ -1,12 +1,12 @@
 # Mobile Tester Agent
 
-[![Kotlin](https://img.shields.io/badge/Kotlin-2.3.0-7F52FF?logo=kotlin&logoColor=white)](https://kotlinlang.org)
+[![Kotlin](https://img.shields.io/badge/Kotlin-2.5.0-7F52FF?logo=kotlin&logoColor=white)](https://kotlinlang.org)
 [![JDK](https://img.shields.io/badge/JDK-21-007396?logo=openjdk&logoColor=white)](https://adoptium.net)
-[![Ktor](https://img.shields.io/badge/Ktor-3.1.3-087CFA?logo=ktor&logoColor=white)](https://ktor.io)
-[![Koog](https://img.shields.io/badge/Koog-1.0.0-FF6F00)](https://docs.koog.ai)
-[![Gradle](https://img.shields.io/badge/Gradle-8.11+-02303A?logo=gradle&logoColor=white)](https://gradle.org)
+[![Ktor](https://img.shields.io/badge/Ktor-3.6.3-087CFA?logo=ktor&logoColor=white)](https://ktor.io)
+[![Koog](https://img.shields.io/badge/Koog-1.5.0-FF6F00)](https://docs.koog.ai)
+[![Gradle](https://img.shields.io/badge/Gradle-9.9+-02303A?logo=gradle&logoColor=white)](https://gradle.org)
 [![React](https://img.shields.io/badge/React-19-61DAFB?logo=react&logoColor=black)](https://react.dev)
-[![Vite](https://img.shields.io/badge/Vite-7-646CFF?logo=vite&logoColor=white)](https://vitejs.dev)
+[![Vite](https://img.shields.io/badge/Vite-8-646CFF?logo=vite&logoColor=white)](https://vitejs.dev)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 [![PRs Welcome](https://img.shields.io/badge/PRs-welcome-brightgreen.svg)](https://github.com/maikotrindade/mobile-tester-agent/pulls)
 
@@ -18,7 +18,7 @@ AI-powered UI test automation for **Android, iOS, and React Native** — author 
 
 ## Get Started
 
-**Prerequisites:** JDK 21, Android Platform Tools (`adb`), Node 18+ for the dashboard, one LLM API key (DeepSeek, Gemini, Claude, OpenRouter, or local Ollama).
+**Prerequisites:** JDK 21, Android Platform Tools (`adb`), Node 24.15+ for the dashboard, one LLM API key (DeepSeek, Gemini, Claude, OpenRouter, or local Ollama).
 
 ```bash
 # 1. Configure environment
@@ -61,17 +61,25 @@ A Kotlin/Ktor server receives a scenario, a Koog `AIAgent` reasons step-by-step,
 
 ```mermaid
 flowchart LR
-    U[User] -->|writes scenario| FE[Web Dashboard<br/>React + Vite]
-    FE -->|POST /run-test| API[Ktor HTTP API]
-    API --> AGENT[MobileTestAgent<br/>Koog AIAgent]
-    AGENT <-->|reasoning| LLM[(LLM<br/>DeepSeek / Gemini /<br/>Claude / OpenRouter / Ollama)]
-    AGENT -->|Tool calls| TOOLS[MobileTestTools<br/>platform-aware]
-    TOOLS --> AND[Android<br/>device / emulator]
-    TOOLS --> IOS[iOS<br/>device / simulator]
-    TOOLS --> RN[React Native<br/>app on Android or iOS]
-    AGENT -->|result| API
-    API -->|JSON| FE
-    FE -.->|scenarios| FS[(Firebase Firestore)]
+    UI("🖥️ <b>Dashboard</b><br/>React + Vite")
+    API("⚡ <b>API</b><br/>Ktor")
+    AGENT("🤖 <b>Agent</b><br/>Koog")
+    LLM("🧠 <b>LLM</b><br/>cloud or local")
+    TOOLS("🛠️ <b>Tools</b><br/>tap · swipe · verify")
+    APP("📱 <b>Mobile app</b><br/>Android · iOS<br/>React Native")
+
+    UI <-->|scenario / report| API
+    API <--> AGENT
+    AGENT <-->|reason| LLM
+    AGENT <-->|act| TOOLS
+    TOOLS <--> APP
+
+    classDef edge fill:#334155,stroke:#334155,color:#ffffff
+    classDef core fill:#4f46e5,stroke:#4f46e5,color:#ffffff
+    classDef target fill:#047857,stroke:#047857,color:#ffffff
+    class UI,API edge
+    class AGENT,LLM,TOOLS core
+    class APP target
 ```
 
 Detailed design lives in [docs/](docs/):
