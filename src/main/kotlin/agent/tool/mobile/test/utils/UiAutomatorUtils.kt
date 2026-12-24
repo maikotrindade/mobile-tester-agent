@@ -70,19 +70,24 @@ object UiAutomatorUtils {
     /** The current screen with refs, or null when it could not be read. */
     fun readElements(): List<ScreenElement>? = readScreen()?.let { refs.update(ScreenSnapshot.of(it)) }
 
+    /** The screen as last read. */
+    val lastScreen: List<ScreenElement> get() = refs.current
+
+    /** Appends what [result]'s action changed on screen, unless the action failed. */
+    fun withChanges(result: String): String =
+        if (result.startsWith("OK") || result.startsWith("TAPPED")) "$result\n${changesSince(lastScreen)}" else result
+
     /**
-     * Appends what [result]'s action changed on screen, compared with the last time it was read.
-     * Reading waits for the screen to go idle. A screen that has not changed yet gets a second look.
+     * Reads the screen and lists what differs from [before]. Reading waits for the screen to go idle.
+     * A screen that has not changed yet gets a second look.
      */
-    fun withChanges(result: String): String {
-        if (!result.startsWith("OK") && !result.startsWith("TAPPED")) return result
-        val before = refs.current
-        var diff = ScreenDiff.between(before, readElements() ?: return "$result\n$CHANGES_UNKNOWN")
+    fun changesSince(before: List<ScreenElement>): String {
+        var diff = ScreenDiff.between(before, readElements() ?: return CHANGES_UNKNOWN)
         if (diff.isEmpty) {
             Thread.sleep(SLOW_SCREEN_MS)
-            diff = ScreenDiff.between(before, readElements() ?: return "$result\n$CHANGES_UNKNOWN")
+            diff = ScreenDiff.between(before, readElements() ?: return CHANGES_UNKNOWN)
         }
-        return if (diff.isEmpty) "$result\nNo visible change." else "$result\nChanged on screen:\n${diff.render(MAX_DIFF_CHARS)}"
+        return if (diff.isEmpty) "No visible change." else "Changed on screen:\n${diff.render(MAX_DIFF_CHARS)}"
     }
 
     private fun findRef(ref: String): TargetLookup {
@@ -121,23 +126,6 @@ object UiAutomatorUtils {
         val (x, y) = match.node.cx to match.node.cy
         val result = AdbUtils.runAdb("shell", "input", "tap", x.toString(), y.toString())
         return if (result.contains("Error")) "ERROR: tap failed: $result" else "TAPPED: ($x,$y) on '${match.value}'"
-    }
-
-    fun inputTextBySelector(selector: String, text: String, selectorType: String = "any"): String {
-        return try {
-            val target = when (val found = findTarget(selector, selectorType)) {
-                is TargetLookup.Problem -> return found.message
-                is TargetLookup.Found -> found.match
-            }
-            val tapResult = tapMatch(target)
-            if (tapResult.startsWith("ERROR")) return tapResult
-            val encodedText = text.replace(" ", "%s")
-            val inputResult = AdbUtils.runAdb("shell", "input", "text", encodedText)
-            if (inputResult.contains("Error")) "ERROR: input text failed: $inputResult"
-            else "OK: typed '$text' into '$selector'"
-        } catch (e: Exception) {
-            "ERROR: ${e.message}"
-        }
     }
 
     fun tapByCoordinates(x: Int, y: Int): String {

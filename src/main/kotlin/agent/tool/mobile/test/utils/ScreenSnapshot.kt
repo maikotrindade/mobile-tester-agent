@@ -67,9 +67,6 @@ object ScreenSnapshot {
         return sb.toString()
     }
 
-    private val UiNode.isInput: Boolean
-        get() = className.endsWith("EditText") || className.contains("AutoComplete")
-
     private val UiNode.isControl: Boolean get() = clickable || longClickable || checkable || isInput
 
     /** Nodes inside [control] that only describe it. Nested controls and scroll areas keep their own line. */
