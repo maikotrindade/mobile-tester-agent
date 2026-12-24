@@ -12,10 +12,12 @@ data class AgentRequest(
     /** Id of a persona from GET /personas. Null runs on the phone as it is. */
     val persona: String? = null,
     val secrets: List<String> = emptyList(),
-    val assertions: List<Assertion> = emptyList()
+    val assertions: List<Assertion> = emptyList(),
+    val timeoutSeconds: Int? = null
 )
 
 fun AgentRequest.toRunOptions() = RunOptions(
     secrets = secrets,
-    assertions = assertions
+    assertions = assertions,
+    timeoutSeconds = timeoutSeconds
 )
