@@ -21,6 +21,7 @@ Runs a single test scenario on the connected device. **Synchronous** — the res
 | `steps` | string[] | yes | Ordered list of natural-language steps the agent will execute |
 | `assertions` | object[] | no | Checks decided by code, not by the LLM. See [assertions.md](assertions.md) |
 | `secrets` | string[] | no | Values to mask in the report, the logs and the response, such as a test password |
+| `setup` | object | no | State the app starts from. `clearData: true` **erases the app's data on the device**, as on a fresh install. `grantPermissions` lists runtime permissions to grant, such as `android.permission.CAMERA`. If the setup fails, the run ends before the LLM is called |
 | `timeoutSeconds` | int | no | Ends the run as failed when the agent works longer than this. No limit by default. An adb command that is under way finishes first |
 | `persona` | string | no | Id of a [persona](#get-personas). The phone is set up for it during the run, then put back |
 

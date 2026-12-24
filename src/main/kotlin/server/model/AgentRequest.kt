@@ -1,6 +1,7 @@
 package server.model
 
 import agent.assertion.Assertion
+import agent.model.AppSetup
 import agent.model.RunOptions
 import kotlinx.serialization.Serializable
 
@@ -13,11 +14,13 @@ data class AgentRequest(
     val persona: String? = null,
     val secrets: List<String> = emptyList(),
     val assertions: List<Assertion> = emptyList(),
-    val timeoutSeconds: Int? = null
+    val timeoutSeconds: Int? = null,
+    val setup: AppSetup = AppSetup()
 )
 
 fun AgentRequest.toRunOptions() = RunOptions(
     secrets = secrets,
     assertions = assertions,
-    timeoutSeconds = timeoutSeconds
+    timeoutSeconds = timeoutSeconds,
+    setup = setup
 )
