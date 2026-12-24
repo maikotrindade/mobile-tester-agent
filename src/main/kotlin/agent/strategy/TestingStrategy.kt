@@ -10,12 +10,10 @@ import ai.koog.agents.core.dsl.extension.onTextMessage
 import ai.koog.agents.core.dsl.extension.onToolCalls
 
 object TestingStrategy {
-    private const val MAX_TOKENS_THRESHOLD = 8000
-
-    val strategy = strategy<String, String>("TestingStrategy") {
+    /** @param compressAbove token usage that triggers history compression, or null to never compress */
+    fun create(compressAbove: Int?, parallelTools: Boolean) = strategy<String, String>("TestingStrategy") {
         val nodeCallLLM by nodeLLMRequest()
-        // Tools share one device: two at once would tap and read the screen in an undefined order.
-        val nodeExecuteToolMultiple by nodeExecuteTools(parallel = false)
+        val nodeExecuteToolMultiple by nodeExecuteTools(parallel = parallelTools)
         val nodeSendToolResultMultiple by nodeLLMSendToolResults()
         val nodeCompressHistory by nodeLLMCompressHistory<ReceivedToolResults>()
 
@@ -34,14 +32,14 @@ object TestingStrategy {
 
         edge(
             (nodeExecuteToolMultiple forwardTo nodeCompressHistory)
-                    onCondition { llm.readSession { prompt.latestTokenUsage > MAX_TOKENS_THRESHOLD } }
+                    onCondition { llm.readSession { compressAbove != null && prompt.latestTokenUsage > compressAbove } }
         )
 
         edge(nodeCompressHistory forwardTo nodeSendToolResultMultiple)
 
         edge(
             (nodeExecuteToolMultiple forwardTo nodeSendToolResultMultiple)
-                    onCondition { llm.readSession { prompt.latestTokenUsage <= MAX_TOKENS_THRESHOLD } }
+                    onCondition { llm.readSession { compressAbove == null || prompt.latestTokenUsage <= compressAbove } }
         )
 
         edge(

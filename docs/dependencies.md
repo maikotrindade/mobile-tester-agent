@@ -16,7 +16,7 @@ Built on **JDK 21** (Kotlin `jvmToolchain(21)`) with **Gradle 9.9+** and **Kotli
 
 | Library                                                         | Version  | Role                                                                                                                                                                                                                                       |
 |-----------------------------------------------------------------|----------|--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
-| **[Koog Agents](https://docs.koog.ai)** (`ai.koog:koog-agents`) | `1.5.0`  | The agentic framework. Provides `AIAgent`, strategy DSL, `@Tool` reflection, executors for major LLM providers (Google, Anthropic, DeepSeek, OpenRouter, Ollama), and event handlers. The single most important dependency in this project |
+| **[Koog Agents](https://docs.koog.ai)** (`ai.koog:koog-agents`) | `1.5.0`  | The agentic framework. Provides `AIAgent`, strategy DSL, `@Tool` reflection, executors for major LLM providers (Google, Anthropic, OpenAI, DeepSeek, Mistral AI, OpenRouter, Ollama), and event handlers. The single most important dependency in this project |
 | **[Ktor Server Core](https://ktor.io)**                         | `3.6.3`  | HTTP framework — application lifecycle, routing, request/response primitives                                                                                                                                                               |
 | **Ktor Server Netty**                                           | `3.6.3`  | Netty-backed engine that actually accepts connections on `:8080`                                                                                                                                                                           |
 | **Ktor Server YAML Config**                                     | `3.6.3`  | Loads [application.yaml](../src/main/resources/application.yaml) (modules, deployment port)                                                                                                                                                |
@@ -102,7 +102,7 @@ Koog ships with everything we needed off the shelf:
 
 * `AIAgent` + strategy DSL → no need to hand-roll the LLM ↔ tool loop.
 * `@Tool` / `@LLMDescription` reflection → tools are auto-described to the LLM from their Kotlin signatures.
-* Built-in executors for Google (Gemini), Anthropic (Claude), DeepSeek, OpenRouter (GPT-4 and others), and Ollama →
+* Built-in executors for Google (Gemini), Anthropic (Claude), OpenAI, DeepSeek, Mistral AI, OpenRouter (GPT-4 and others), and Ollama →
   swapping providers is a one-line change.
 * `nodeLLMCompressHistory` → context-window management as a node, not a special case.
 * Event handlers → simple `onAgentStarting` / `onToolCallStarting` / `onAgentCompleted` callbacks for logging and result

@@ -25,6 +25,7 @@ val SCENARIO_PROMPT = """
            - If NOT_VISIBLE, try swipeUp / swipeDown / wait(500), then verify again.
            - If NOT_FOUND, vary the selector (try synonyms, case, partial text) or switch selectorType.
            - If AMBIGUOUS, retry tap with position=1, 2, … — do NOT re-search with different text.
+           - If the app is gone or the launcher shows up, call checkAppHealth. A crash is a FAIL.
          Do not repeat the same failing action more than TWICE. After that, mark the step FAIL and continue.
 
     SELECTOR STRATEGY (most to least reliable):
@@ -36,6 +37,11 @@ val SCENARIO_PROMPT = """
     TOOL RESULT CONVENTION:
       Every tool returns a string starting with one of: OK | TAPPED | VISIBLE | NOT_VISIBLE |
       NOT_FOUND | AMBIGUOUS | ERROR. Parse this prefix to decide next action.
+
+    LOOP AND STOP:
+      An ERROR that contains LOOP means recent actions changed nothing: that action was not performed,
+      so try something different. An ERROR that contains STOP means no more actions are possible:
+      mark the current step and every remaining step that needs an action as FAIL, then summarise.
 
     TIMING:
       Call wait(300..1500) after navigation, app launch, or animations. Never tap blind right after

@@ -5,8 +5,13 @@ package agent
 import agent.model.MobileTesterConfig
 import agent.prompt.SCENARIO_PROMPT
 import agent.reporting.ReportRecorder
+import agent.reporting.ToolCall
 import agent.strategy.TestingStrategy
+import agent.tool.mobile.health.AppHealthTools
+import agent.tool.mobile.health.CrashMonitor
+import agent.tool.mobile.health.LoopGuard
 import agent.tool.mobile.test.MobileTestTools
+import agent.tool.mobile.test.utils.AdbUtils
 import ai.koog.agents.core.agent.AIAgent
 import ai.koog.agents.core.agent.GraphAIAgent
 import ai.koog.agents.core.agent.config.AIAgentConfig
@@ -38,25 +43,39 @@ object MobileTestAgent {
 
     suspend fun runAgent(goal: String, packageName: String, steps: List<String>): String = supervisorScope {
         val appPackage = packageName
+        val config = config
+        val model = config.model
+        val executor = model.createExecutor(config.llmMaxAttempts)
         val resultDeferred = CompletableDeferred<String>()
 
         ReportRecorder.startRun(goal, appPackage, steps, config)
+        AdbUtils.connectDevice()
+        CrashMonitor.start(appPackage)
+        LoopGuard.start()
 
+        val llmParams = LLMParams(
+            temperature = config.llmTemperature.takeIf { model.supportsTemperature },
+            maxTokens = config.maxOutputTokens ?: model.defaultMaxOutputTokens
+        )
         val agentConfig = AIAgentConfig(
-            prompt = prompt("mobileTester", LLMParams(temperature = config.llmTemperature)) {
+            prompt = prompt("mobileTester", llmParams) {
                 system(SCENARIO_PROMPT)
             },
-            model = config.executorInfo.llmModel,
+            model = model.llm,
             maxAgentIterations = config.maxAgentIterations
         )
 
         val toolRegistry = ToolRegistry {
             tools(MobileTestTools())
+            tools(AppHealthTools())
         }
 
         val agent = AIAgent(
-            promptExecutor = config.executorInfo.executor,
-            strategy = TestingStrategy.strategy,
+            promptExecutor = executor,
+            strategy = TestingStrategy.create(
+                compressAbove = config.compressionThreshold.takeIf { config.compressHistory && model.supportsCompression },
+                parallelTools = config.parallelToolCalls
+            ),
             agentConfig = agentConfig,
             toolRegistry = toolRegistry
         ) {
@@ -72,20 +91,26 @@ object MobileTestAgent {
                 }
 
                 onToolCallCompleted { eventContext ->
-                    val resultStr = eventContext.toolResult?.toString()
-                    ReportRecorder.logToolCall(
-                        toolName = eventContext.toolName,
-                        args = eventContext.toolArgs.toString(),
-                        result = resultStr
+                    ReportRecorder.recordToolCall(
+                        ToolCall.of(eventContext.toolName, eventContext.toolArgs, eventContext.toolResult)
                     )
                     ReportRecorder.captureScreenshot(eventContext.toolName)
+                    ReportRecorder.recordProblems(CrashMonitor.poll())
                 }
 
                 onToolCallFailed { eventContext ->
-                    ReportRecorder.logToolCall(
-                        toolName = eventContext.toolName,
-                        args = eventContext.toolArgs.toString(),
-                        result = "ERROR ${eventContext.message}"
+                    ReportRecorder.recordToolCall(
+                        ToolCall.of(eventContext.toolName, eventContext.toolArgs, "ERROR: ${eventContext.message}")
+                    )
+                }
+
+                onLLMCallCompleted { eventContext ->
+                    val meta = eventContext.response?.metaInfo
+                    ReportRecorder.recordLlmCall(
+                        model = eventContext.model.id,
+                        inputTokens = meta?.inputTokensCount,
+                        outputTokens = meta?.outputTokensCount,
+                        totalTokens = meta?.totalTokensCount
                     )
                 }
 
@@ -149,7 +174,9 @@ object MobileTestAgent {
         try {
             resultDeferred.await()
         } finally {
+            LoopGuard.finish()
             currentJob = null
+            executor.close()
         }
     }
 

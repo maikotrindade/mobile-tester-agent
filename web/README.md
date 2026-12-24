@@ -10,7 +10,7 @@ For the full design — pages, state, routing, theming, i18n, dev proxy — see 
 
 - **React 19** + **react-router-dom 7**
 - **Vite 8** + **TypeScript 6.0**
-- **axios** (`POST /run-test`) + native `fetch` (`POST /config`)
+- **axios** (`POST /run-test`) + native `fetch` (`GET /models`, `POST /api-keys`, `POST /config`)
 - **Firebase Firestore** — persists user-authored scenarios
 - **Atkinson Hyperlegible** — self-hosted interface font
 - Custom lightweight i18n (English / French) and light and dark themes that follow the system until you choose

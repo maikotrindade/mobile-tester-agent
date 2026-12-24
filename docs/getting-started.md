@@ -37,11 +37,13 @@ cd mobile-tester-agent
 Create a `.env` at the project root (loaded automatically by [dotenv-kotlin](https://github.com/cdimascio/dotenv-kotlin)):
 
 ```dotenv
-# At least one LLM key
+# At least one LLM key, unless you use Ollama or enter one in Settings
 GEMINI_API_KEY=...
 CLAUDE_API_KEY=...
 DEEP_SEEK_KEY=...
 OPEN_ROUTER=...
+OPENAI_API_KEY=...
+MISTRAL_API_KEY=...
 
 # Where screenshots / recordings are pulled to
 HOME_PATH=/home/<you>/mobile-tester-artifacts
@@ -79,7 +81,7 @@ In IntelliJ, use the `mobile-tester-agent` run configuration which runs the same
 ```bash
 curl -X POST http://localhost:8080/config \
   -H "Content-Type: application/json" \
-  -d '{"executorInfoId":"Gemini3Pro","llmTemperature":0.0,"maxAgentIterations":50,"logTokensConsumption":false}'
+  -d '{"executorInfoId":"google:gemini-3.7-flash","llmTemperature":0.0,"maxAgentIterations":50,"logTokensConsumption":false}'
 # → Configuration updated successfully
 ```
 
@@ -125,7 +127,7 @@ You have two ways to trigger a run.
 ### Via the dashboard
 
 1. Open `http://localhost:5173`.
-2. Settings → pick a model (e.g. `Gemini 3 Pro`), set **App Identifier** to the package id / bundle id of the app under test (this is required — there is no default), **Save**.
+2. Settings → pick a model (e.g. `gemini-3.7-flash`), enter its API key if `.env` has none, set **App Identifier** to the package id / bundle id of the app under test (this is required — there is no default), **Save**.
 3. Home → write a goal (e.g. *"Verify the create-post flow"*), add steps (one line each), **Run Test**.
 4. Wait for the PASS/FAIL summary. If the run goes off the rails, the same button toggles to **Stop Test** and cancels the agent without killing the backend (see [api.md](api.md#post-stop-test)).
 
@@ -168,7 +170,8 @@ The backend will:
 | `ERROR: launched '<pkg>' but foreground is '<other>' after retry` | The package id is wrong, or the device launcher intercepted the launch | Verify with `adb shell pm list packages \| grep <fragment>` |
 | Agent loops `NOT_FOUND` on a button you can see | Selector mismatch (case, partial text, content-desc vs text) | Add the actual selector to the step description; consider exposing `getScreenDump` to the LLM |
 | `Error running adb …: Cannot run program "adb"` | `adb` not on PATH | Install Android Platform Tools and ensure `adb` resolves |
-| Frontend can't reach backend | Vite proxy points elsewhere or backend not running | `curl http://localhost:8080/config` to confirm; otherwise restart `./gradlew run` |
+| Frontend can't reach backend | Vite proxy points elsewhere or backend not running | `curl http://localhost:8080/models` to confirm; otherwise restart `./gradlew run` |
+| Settings says there is no API key | The key is missing, or the backend restarted since you entered it | Enter it again in Settings, or put it in `.env` and restart |
 | Settings page can't save | Backend not running | The save uses `fetch('/api/config')` — same proxy path |
 
 For more on what each tool returns and how the agent recovers, see [tools.md](tools.md) and [ai-agent.md](ai-agent.md).
