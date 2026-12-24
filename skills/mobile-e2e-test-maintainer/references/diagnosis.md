@@ -26,7 +26,6 @@
 ### TOOL_LIMIT
 The screenshot shows the element, but the tools report it missing. Usual reasons:
 
-- The screen contains the word `Error`, so the agent sees nothing at all. "Not visible" checks then pass wrongly.
 - The label contains `&`, a quote, or `<`, which are escaped in the screen data.
 - An endless animation or a video blocks reading, and the agent worked from an older screen.
 - The screen jumped back after typing: no keyboard was showing, so the Back press that hides it left the page.
