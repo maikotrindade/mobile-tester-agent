@@ -154,7 +154,29 @@ Confirms a screen transition: the element you expected to leave is gone. An unre
 
 ---
 
-## 2b. `AppHealthTools` — crashes, ANRs and accessibility
+## 2a. `WaitTools` — look until it is there
+
+Defined in [WaitTools.kt](../src/main/kotlin/agent/tool/mobile/test/WaitTools.kt).
+
+#### `waitForElement(text, gone = false, timeoutMs = 10000, selectorType = "any"): String`
+Reads the screen until the element appears, or disappears with `gone = true`. Returns `VISIBLE: <n> match(es) for '<text>' after <ms>ms`, `OK: '<text>' is gone after <ms>ms`, or `TIMEOUT: ...`. One read takes 2–3 seconds on an emulator, so the wait can end that much after the limit.
+
+#### `scrollUntilVisible(text, direction = "down", area = "", selectorType = "any"): String`
+Swipes half a screen at a time, at most 15 times, until the element is on screen. `area` is the ref of a scroll area (`@e12`), for a carousel inside a page. When a swipe moves nothing, the end is reached and it returns `NOT_FOUND: ... Reached the end after <n> swipe(s)`.
+
+---
+
+## 2b. `GestureTools` — press, double tap and drag
+
+Defined in [GestureTools.kt](../src/main/kotlin/agent/tool/mobile/test/GestureTools.kt). Targets are chosen like in `tap`: a ref or a selector, with the same `NOT_FOUND` and `AMBIGUOUS` results. All three list what changed on screen.
+
+* **`longPress(text, position = -1, durationMs = 1000)`** returns `OK: long-pressed '<match>'`.
+* **`doubleTap(text, position = -1)`** returns `OK: double-tapped '<match>'`.
+* **`drag(from, to)`** holds one element, moves it onto another and lets go. Returns `OK: dragged '<from>' onto '<to>'`.
+
+---
+
+## 2c. `AppHealthTools` — crashes, ANRs and accessibility
 
 Defined in [agent/tool/mobile/health/](../src/main/kotlin/agent/tool/mobile/health/).
 

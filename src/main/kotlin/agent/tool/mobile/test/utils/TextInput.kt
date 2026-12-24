@@ -30,7 +30,9 @@ object TextInput {
         if (typed.contains("Error")) return "ERROR: input text failed: $typed"
         hideKeyboard()
         val changes = UiAutomatorUtils.changesSince(before)
-        return describe(selector, text, focusedField(UiAutomatorUtils.lastScreen)?.node) + "\n" + changes
+        // A ref means nothing in the report, so name the element it stands for.
+        val name = if (selector.startsWith("@")) target.value else selector
+        return describe(name, text, focusedField(UiAutomatorUtils.lastScreen)?.node) + "\n" + changes
     }
 
     private fun notAField(selector: String) = "ERROR: '$selector' is not a text field: tapping it put no field in focus"
@@ -67,7 +69,7 @@ object TextInput {
 
     /** Compares what was typed with what [field] shows. A password field only shows how long it is. */
     fun describe(selector: String, text: String, field: UiNode?): String {
-        val done = "OK: typed '$text' into '$selector'"
+        val done = "OK: typed '$text' into '$selector'" + if (field?.password == true) " (password field)" else ""
         return when {
             field == null -> "$done. The field could not be read back."
             field.text == text -> done
