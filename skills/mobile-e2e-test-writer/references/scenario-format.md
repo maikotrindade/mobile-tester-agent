@@ -45,7 +45,7 @@ Design around these. They come from the backend's code and are not visible in it
 | `inputText` adds to a field and cannot clear it | Start from an empty field |
 | Text goes through the device shell | Type plain ASCII letters, digits, spaces, `@`, `.`, `-`, `_`. Avoid `& ; ( ) < > \| $ ' "` and accents |
 | `inputText` presses Back to close the keyboard | With no keyboard showing, it leaves the screen. Set `show_ime_with_hard_keyboard 1` on emulators |
-| `perceiveScreen` returns at most 40 items | On dense screens, give exact labels rather than descriptions |
+| `perceiveScreen` is cut at 6,000 characters | On very dense screens, give exact labels rather than descriptions |
 | No long press, pinch, drag, or rotation | Do not write steps that need them |
 | Endless animation or video blocks screen reading | The agent may act on an older screen |
 | The backend picks the first emulator, else the first device | Disconnect the others, or check `e2e.py doctor` |

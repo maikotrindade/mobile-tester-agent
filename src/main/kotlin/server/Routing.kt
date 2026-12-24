@@ -7,6 +7,7 @@ import agent.executor.ModelProvider
 import agent.exploration.Findings
 import agent.model.RunOptions
 import agent.persona.Personas
+import agent.reporting.MaestroFlow
 import agent.reporting.Redactor
 import agent.reporting.ReportRecorder
 import io.ktor.http.*
@@ -99,6 +100,15 @@ fun Application.configureRouting() {
                 e.printStackTrace()
                 call.respondText("Error: ${e::class.simpleName}: ${e.message}", status = HttpStatusCode.InternalServerError)
             }
+        }
+
+        get("/report/flow") {
+            val report = ReportRecorder.snapshot()
+                ?: return@get call.respondText("No report available", status = HttpStatusCode.NotFound)
+            if (report.events.none { it.type == "tool" }) {
+                return@get call.respondText("The report has no actions: was logging disabled?", status = HttpStatusCode.NotFound)
+            }
+            call.respondText(MaestroFlow.of(report), ContentType.Text.Plain)
         }
 
         get("/report/findings") {
