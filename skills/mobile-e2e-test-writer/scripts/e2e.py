@@ -279,6 +279,8 @@ def run_once(scenario, out, timeout):
                     if code == 200:
                         (out / Path(rel).name).write_bytes(png)
     result = {"verdict": verdict, "reasons": reasons, "seconds": seconds, "steps": steps}
+    if manifest and manifest.get("scenario") == scenario["goal"]:
+        result.update({k: manifest.get(k) for k in ("model", "usage", "toolCalls", "assertions")})
     (out / "result.json").write_text(json.dumps(result, indent=2, ensure_ascii=False), encoding="utf-8")
     return result
 
@@ -333,25 +335,33 @@ def cmd_validate(args):
     return 2 if bad else 0
 
 
-def cmd_run(args):
-    scenarios = [(f, load(f)) for f in args.files]
-    if cmd_validate(args):
-        return 2
+def check_ready(scenarios, force=False):
     m = get_manifest()
-    if m and m["status"] == "running" and not args.force:
+    if m and m["status"] == "running" and not force:
         raise InfraError("a run is already in progress (the backend handles one at a time); "
                          "use --force only if that run is dead")
     for _, s in scenarios:
         if not is_installed(s["packageName"]):
             raise InfraError(f"{s['packageName']} is not installed on {device()}")
+
+
+def use_executor(executor):
+    # /config replaces every field, so send them all.
+    status, body = http("POST", "/config", {
+        "executorInfoId": executor, "llmTemperature": 0.0, "maxAgentIterations": 80,
+        "logTokensConsumption": True, "logsEnabled": True, "screenshotsEnabled": True,
+        "recordingEnabled": False})
+    if status != 200:
+        raise InfraError(body.decode())
+
+
+def cmd_run(args):
+    scenarios = [(f, load(f)) for f in args.files]
+    if cmd_validate(args):
+        return 2
+    check_ready(scenarios, args.force)
     if args.executor:
-        # /config replaces every field, so send them all.
-        status, body = http("POST", "/config", {
-            "executorInfoId": args.executor, "llmTemperature": 0.0, "maxAgentIterations": 80,
-            "logTokensConsumption": True, "logsEnabled": True, "screenshotsEnabled": True,
-            "recordingEnabled": False})
-        if status != 200:
-            raise InfraError(body.decode())
+        use_executor(args.executor)
 
     stamp = datetime.datetime.now().strftime("%Y%m%d-%H%M%S")
     verdicts = []
