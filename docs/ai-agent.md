@@ -94,6 +94,8 @@ The full text lives in [ScenarioPrompt.kt](../src/main/kotlin/agent/prompt/Scena
 
 Most → least reliable: `resource-id > content-desc > text`. The model is told to pass `selectorType` when it knows which attribute applies; default is `any` (matches all three).
 
+For positional or ambiguous steps the model calls `perceiveScreen` and acts on the element's ref, such as `tap("@e5")`. See [tools.md](tools.md#discovery).
+
 ### Tool result convention
 
 Every tool returns a string starting with one of:
@@ -119,7 +121,7 @@ Reading the screen is never refused, and reading it many times without acting do
 * Don't tap the launcher/home screen to open the target app.
 * Don't loop the same failing call more than twice.
 * Don't skip verification.
-* Don't invent selectors not seen on screen — call `findUiElementsByText` or `getScreenDump` first.
+* Don't invent selectors not seen on screen — call `perceiveScreen` first.
 
 ### Untrusted content
 

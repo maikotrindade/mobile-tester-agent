@@ -1,7 +1,7 @@
 package agent.tool.mobile.test
 
 import agent.tool.mobile.test.utils.AdbUtils
-import agent.tool.mobile.test.utils.PageNode
+import agent.tool.mobile.test.utils.ScreenSnapshot
 import agent.tool.mobile.test.utils.TargetLookup
 import agent.tool.mobile.test.utils.UiAutomatorUtils
 import ai.koog.agents.core.tools.annotations.LLMDescription
@@ -34,6 +34,7 @@ class MobileTestTools : ToolSet {
                     "The app is already launched. Proceed directly to Step 1 of the scenario."
         }
         if (appPackage.isBlank()) return "ERROR: appPackage is required"
+        UiAutomatorUtils.resetRefs()
         val connect = AdbUtils.connectDevice()
         if (connect.contains("No devices") || connect.startsWith("Failed") || connect.startsWith("Error")) {
             return "ERROR: $connect"
@@ -78,7 +79,7 @@ class MobileTestTools : ToolSet {
                 "Nothing is tapped when ambiguous: pick a position from the list and call again."
     )
     fun tap(
-        @LLMDescription("Selector value (text, content-desc, or resource-id fragment). Required — must be non-empty.")
+        @LLMDescription("A ref from perceiveScreen ('@e5'), or a text, content-desc, or resource-id fragment. Required.")
         text: String = "",
         @LLMDescription("Attribute to match on: 'text', 'content-desc', 'resource-id', or 'any' (default).")
         selectorType: String = "any",
@@ -167,92 +168,20 @@ class MobileTestTools : ToolSet {
 
     @Tool
     @LLMDescription(
-        "Return a compact JSON snapshot of every meaningful element on the current screen — " +
-                "interactive (clickable/long-clickable/focusable) AND non-interactive (labels, images). " +
-                "Each item has: i (index), role ('button'|'input'|'text'|'image'|'list'|'listItem'|'tab'|" +
-                "'toggle'|'scroll'|'dialog'|'container'), text, desc (content-desc), id (resource-id suffix), " +
-                "childTexts (descendant labels in visual order — surfaces nested texts under a card), " +
-                "bounds [l,t,r,b], cx, cy (tap center), parent (index of nearest interactive ancestor, " +
-                "or -1), and clickable/long/enabled/selected/checked flags. " +
-                "Sorted top-to-bottom, left-to-right. Capped at ~60 items / ~6KB with a 'truncated' flag. " +
-                "Use this for ANY generic step (positional, semantic, descriptive, icon-only, ambiguous). " +
-                "Pick the right item by reasoning over childTexts/role/parent, then tap via tapByCoordinates(cx,cy). " +
-                "Returns 'OK: <json>' or 'ERROR: ...'."
+        "List what is on the current screen, one element per line, indented by nesting: " +
+                "@ref [role] \"label\" value=\"...\" id=... states (x,y). " +
+                "A control's line holds all the labels inside it. " +
+                "Pass a ref such as '@e5' as the selector of tap or inputText to act on exactly that element. " +
+                "A ref stays valid while its element is on screen and is never reused. " +
+                "Use this for any positional, semantic, icon-only or ambiguous step, and whenever you are unsure what is shown. " +
+                "Returns 'OK: <n> element(s) ...' or 'ERROR: ...'."
     )
     fun perceiveScreen(): String {
-        return try {
-            val nodes = UiAutomatorUtils.buildPageModel(maxItems = 40)
-            if (nodes.isEmpty()) {
-                val dump = UiAutomatorUtils.dumpUiHierarchyRaw()
-                if (dump.startsWith("ERROR:")) return dump
-                return "OK: ${buildPageJson(nodes, truncated = false)}"
-            }
-            val (w, h) = UiAutomatorUtils.getScreenSize() ?: (0 to 0)
-            var truncated = false
-            var items = nodes
-            var json = buildPageJson(items, truncated = false, screenW = w, screenH = h)
-            while (json.length > 4000 && items.size > 1) {
-                items = items.dropLast(1)
-                truncated = true
-                json = buildPageJson(items, truncated = true, screenW = w, screenH = h)
-            }
-            "OK: $json"
-        } catch (e: Exception) {
-            "ERROR: perceiveScreen failed: ${e.message}"
-        }
-    }
-
-    private fun buildPageJson(items: List<PageNode>, truncated: Boolean, screenW: Int = 0, screenH: Int = 0): String {
-        val sb = StringBuilder()
-        sb.append('{')
-        if (screenW > 0) sb.append("\"w\":").append(screenW).append(',')
-        if (screenH > 0) sb.append("\"h\":").append(screenH).append(',')
-        sb.append("\"count\":").append(items.size)
-        sb.append(",\"truncated\":").append(truncated)
-        sb.append(",\"items\":[")
-        items.forEachIndexed { idx, n ->
-            if (idx > 0) sb.append(',')
-            sb.append('{')
-            sb.append("\"i\":").append(n.i)
-            sb.append(",\"role\":\"").append(escapeJson(n.role)).append('"')
-            if (n.text.isNotEmpty()) sb.append(",\"text\":\"").append(escapeJson(n.text)).append('"')
-            if (n.desc.isNotEmpty()) sb.append(",\"desc\":\"").append(escapeJson(n.desc)).append('"')
-            if (n.id.isNotEmpty()) sb.append(",\"id\":\"").append(escapeJson(n.id)).append('"')
-            if (n.childTexts.isNotEmpty()) {
-                sb.append(",\"childTexts\":[")
-                n.childTexts.forEachIndexed { i, t ->
-                    if (i > 0) sb.append(',')
-                    sb.append('"').append(escapeJson(t)).append('"')
-                }
-                sb.append(']')
-            }
-            sb.append(",\"bounds\":[").append(n.boundsLeft).append(',').append(n.boundsTop).append(',')
-                .append(n.boundsRight).append(',').append(n.boundsBottom).append(']')
-            sb.append(",\"cx\":").append(n.cx).append(",\"cy\":").append(n.cy)
-            if (n.clickable) sb.append(",\"clickable\":true")
-            if (n.long) sb.append(",\"long\":true")
-            if (n.selected) sb.append(",\"selected\":true")
-            if (n.checked) sb.append(",\"checked\":true")
-            if (!n.enabled) sb.append(",\"enabled\":false")
-            sb.append(",\"parent\":").append(n.parent)
-            sb.append('}')
-        }
-        sb.append("]}")
-        return sb.toString()
-    }
-
-    private fun escapeJson(s: String): String {
-        val sb = StringBuilder(s.length + 8)
-        for (c in s) when (c) {
-            '\\' -> sb.append("\\\\")
-            '"' -> sb.append("\\\"")
-            '\n' -> sb.append("\\n")
-            '\r' -> sb.append("\\r")
-            '\t' -> sb.append("\\t")
-            in '\u0000'..'\u001f' -> sb.append("\\u%04x".format(c.code))
-            else -> sb.append(c)
-        }
-        return sb.toString()
+        val elements = UiAutomatorUtils.readElements() ?: return UiAutomatorUtils.SCREEN_UNREADABLE
+        val app = elements.groupingBy { it.node.packageName }.eachCount().maxByOrNull { it.value }?.key
+        val size = UiAutomatorUtils.getScreenSize()?.let { (w, h) -> ", ${w}x$h" }.orEmpty()
+        return "OK: ${elements.size} element(s)$size${app?.let { ", $it" }.orEmpty()}\n" +
+                ScreenSnapshot.render(elements, MAX_SNAPSHOT_CHARS)
     }
 
     @Tool
@@ -312,7 +241,7 @@ class MobileTestTools : ToolSet {
                 "Returns 'OK: typed ...', 'NOT_FOUND: ...', or 'ERROR: ...'."
     )
     fun inputText(
-        @LLMDescription("Selector matching the input field's text, hint (content-desc), or resource-id. Required.")
+        @LLMDescription("A ref from perceiveScreen ('@e5'), or the field's label, text, content-desc, or resource-id. Required.")
         fieldSelector: String = "",
         @LLMDescription("Text to type. Required.")
         text: String = "",
@@ -363,4 +292,7 @@ class MobileTestTools : ToolSet {
         else "OK: launched $packageName"
     }
 
+    private companion object {
+        const val MAX_SNAPSHOT_CHARS = 6000
+    }
 }
