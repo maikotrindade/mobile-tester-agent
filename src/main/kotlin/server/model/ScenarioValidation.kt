@@ -1,5 +1,6 @@
 package server.model
 
+import agent.assertion.Assertions
 import kotlinx.serialization.Serializable
 
 @Serializable
@@ -20,6 +21,7 @@ fun AgentRequest.validate(): ValidationResult {
         else if (!PACKAGE_NAME.matches(packageName)) add("Invalid packageName: $packageName")
         if (steps.isEmpty()) add("Missing steps")
         steps.forEachIndexed { i, step -> if (step.isBlank()) add("Step ${i + 1} is blank") }
+        addAll(Assertions.validate(assertions))
     }
     val warnings = buildList {
         if (errors.isNotEmpty()) return@buildList
