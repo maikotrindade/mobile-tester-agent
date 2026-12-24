@@ -32,7 +32,7 @@ class TextInputTest {
     fun `reports what the field shows`() {
         assertEquals("OK: typed 'abc' into 'Name'", TextInput.describe("Name", "abc", field("abc")))
         assertEquals("OK: typed 'abc' into 'Name', but the field shows 'ab'", TextInput.describe("Name", "abc", field("ab")))
-        assertEquals("OK: typed 'abc' into 'Pin'", TextInput.describe("Pin", "abc", field("•••", password = true)))
+        assertEquals("OK: typed 'abc' into 'Pin' (password field)", TextInput.describe("Pin", "abc", field("•••", password = true)))
         assertTrue(TextInput.describe("Name", "abc", field("")).startsWith("ERROR"))
     }
 
