@@ -217,6 +217,29 @@ Each entry has `runId`, `startedAt`, `scenario`, `packageName`, `status`, `outco
 - `GET /runs/{runId}` returns the full manifest, in the same format as `GET /report`.
 - `GET /runs/{runId}/file?path=…` returns one of its screenshots or recordings.
 
+### `GET /runs/compare?baseline={runId}&current={runId}`
+
+What changed between two runs. Every delta is current minus baseline.
+
+| Field | Meaning |
+|---|---|
+| `baseline`, `current` | The two list entries |
+| `regressed` | The baseline passed and the current run did not, or a step or assertion that passed no longer does |
+| `changes` | Steps and assertions whose verdict differs: `check`, `before`, `after`. Steps are matched by their text. `null` means that the run does not have the check |
+| `durationMsDelta`, `totalTokensDelta`, `scoreDelta` | Differences. `null` when a run lacks the value |
+| `toolCallsDelta` | Difference per tool, without the unchanged ones |
+
+### `GET /runs/trend?scenario={goal}`
+
+How the finished runs of one scenario behave over time. Takes the same filters as `GET /runs`.
+
+| Field | Meaning |
+|---|---|
+| `passRate` | 0 to 1. Inconclusive runs count as not passed |
+| `flips` | How often the result changed from one run to the next. Many flips mean a flaky test |
+| `medianDurationMs`, `medianTotalTokens` | Typical cost of a run |
+| `runs` | The list entries, oldest first |
+
 A run cut short because the backend died is closed as `failed` the next time the backend starts.
 
 ---

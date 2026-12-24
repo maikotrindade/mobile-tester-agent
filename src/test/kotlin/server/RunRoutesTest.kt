@@ -58,6 +58,16 @@ class RunRoutesTest {
     }
 
     @Test
+    fun `compares two runs and shows the trend of a scenario`() = serve {
+        val a = save(1) { manifest(it) }
+        val b = save(2) { manifest(it) }
+        assertEquals(HttpStatusCode.OK, client.get("/runs/compare?baseline=$a&current=$b").status)
+        assertEquals("Run not found: current", client.get("/runs/compare?baseline=$a&current=../x").bodyAsText())
+        assertEquals(HttpStatusCode.OK, client.get("/runs/trend?scenario=x").status)
+        assertEquals(HttpStatusCode.BadRequest, client.get("/runs/trend").status)
+    }
+
+    @Test
     fun `serves one run and its files, and nothing outside it`() = serve {
         val id = save(1) { manifest(it) }
         File(root, "$id/log.txt").writeText("hello")
