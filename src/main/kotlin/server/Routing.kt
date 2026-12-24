@@ -4,18 +4,23 @@ import agent.AgentBusyException
 import agent.MobileTestAgent
 import agent.executor.ApiKeys
 import agent.executor.ModelProvider
+import agent.exploration.Findings
+import agent.model.RunOptions
 import agent.persona.Personas
 import agent.reporting.Redactor
 import agent.reporting.ReportRecorder
 import io.ktor.http.*
 import io.ktor.server.application.*
+import io.ktor.server.plugins.BadRequestException
 import io.ktor.server.request.*
 import io.ktor.server.response.*
 import io.ktor.server.routing.*
 import server.model.AgentRequest
 import server.model.ApiKeyRequest
+import server.model.ExploreRequest
 import server.model.MobileTesterConfigAPI
 import server.model.modelsResponse
+import server.model.toExploreResponse
 import server.model.toMobileConfig
 import server.model.toRunOptions
 
@@ -69,6 +74,42 @@ fun Application.configureRouting() {
                     status = HttpStatusCode.InternalServerError
                 )
             }
+        }
+
+        post("/explore") {
+            try {
+                val request = call.receive<ExploreRequest>()
+                if (request.packageName.isBlank()) {
+                    return@post call.respondText("Missing packageName", status = HttpStatusCode.BadRequest)
+                }
+                if (request.maxActions !in 5..100) {
+                    return@post call.respondText("maxActions must be between 5 and 100", status = HttpStatusCode.BadRequest)
+                }
+                val persona = request.persona?.let {
+                    Personas.find(it)
+                        ?: return@post call.respondText("Unknown persona: $it", status = HttpStatusCode.BadRequest)
+                }
+                val goal = request.goal?.takeIf { it.isNotBlank() } ?: persona?.goal
+                    ?: return@post call.respondText("Missing goal or persona", status = HttpStatusCode.BadRequest)
+                MobileTestAgent.explore(goal, request.packageName, persona, request.maxActions, RunOptions(request.secrets))
+                call.respond(checkNotNull(ReportRecorder.snapshot()).toExploreResponse())
+            } catch (e: BadRequestException) {
+                call.respondText("Invalid request: ${e.message}", status = HttpStatusCode.BadRequest)
+            } catch (e: AgentBusyException) {
+                call.respondText(e.message.orEmpty(), status = HttpStatusCode.Conflict)
+            } catch (e: Exception) {
+                e.printStackTrace()
+                call.respondText("Error: ${e::class.simpleName}: ${e.message}", status = HttpStatusCode.InternalServerError)
+            }
+        }
+
+        get("/report/findings") {
+            val report = ReportRecorder.snapshot()
+                ?: return@get call.respondText("No report available", status = HttpStatusCode.NotFound)
+            call.respondText(
+                Findings.toMarkdown(report.packageName, report.persona, report.findings, report.problems),
+                ContentType.Text.Plain
+            )
         }
 
         get("/personas") {
