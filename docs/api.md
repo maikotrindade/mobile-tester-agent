@@ -107,6 +107,22 @@ Each finding has a title, a severity, the steps to reproduce it, a screenshot, a
 
 Findings can be wrong and two runs differ. Read them before opening issues, and keep exploratory runs out of blocking CI checks.
 
+## `GET /report/flow`
+
+The path of the latest run as a [Maestro](https://maestro.dev) flow, to replay it in CI with no model:
+
+```bash
+curl http://localhost:8080/report/flow > flow.yaml
+maestro test -e TEXT_1="user@example.com" flow.yaml
+```
+
+* Taps use the name or id of the element. One with neither is stored by position, with a comment.
+* What the agent confirmed with `verifyElementVisible` or `verifyElementNotVisible` becomes an assertion.
+* Typed texts are replaced by `TEXT_1`, `TEXT_2`..., because they may hold personal data.
+* Failed actions are left out. Actions with no Maestro match become a comment.
+
+Review the flow before you rely on it. The agent may have taken detours, and a tap on one of several elements with the same name replays on the first. Logs must be enabled during the run, otherwise the answer is `404`.
+
 ## `GET /report/findings`
 
 The findings of the latest report as Markdown, worst first, ready to paste into an issue tracker.
