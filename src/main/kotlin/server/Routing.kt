@@ -24,7 +24,6 @@ import server.model.modelsResponse
 import server.model.toExploreResponse
 import server.model.toMobileConfig
 import server.model.toRunOptions
-import java.io.File
 
 fun Application.configureRouting() {
     routing {
@@ -137,35 +136,13 @@ fun Application.configureRouting() {
         }
 
         get("/report") {
-            val manifest = File(ReportRecorder.rootDir, "manifest.json")
-            if (!manifest.exists()) {
-                return@get call.respondText("No report available", status = HttpStatusCode.NotFound)
-            }
-            call.respondText(manifest.readText(), ContentType.Application.Json, HttpStatusCode.OK)
+            call.respondManifest(ReportRecorder.latestDir, "No report available")
         }
 
         get("/report/file") {
-            val rel = call.request.queryParameters["path"]
-            if (rel.isNullOrBlank()) {
-                return@get call.respondText("Missing path", status = HttpStatusCode.BadRequest)
-            }
-            val root = ReportRecorder.rootDir.canonicalFile
-            val target = File(root, rel).canonicalFile
-            if (!target.path.startsWith(root.path + File.separator) && target.path != root.path) {
-                return@get call.respondText("Forbidden", status = HttpStatusCode.Forbidden)
-            }
-            if (!target.exists() || !target.isFile) {
-                return@get call.respondText("Not found", status = HttpStatusCode.NotFound)
-            }
-            val contentType = when (target.extension.lowercase()) {
-                "png" -> ContentType.Image.PNG
-                "jpg", "jpeg" -> ContentType.Image.JPEG
-                "mp4" -> ContentType.Video.MP4
-                "json" -> ContentType.Application.Json
-                "txt", "log" -> ContentType.Text.Plain
-                else -> ContentType.Application.OctetStream
-            }
-            call.respondBytes(target.readBytes(), contentType)
+            val dir = ReportRecorder.latestDir
+                ?: return@get call.respondText("Not found", status = HttpStatusCode.NotFound)
+            call.respondRunFile(dir)
         }
 
         get("/models") {
@@ -185,6 +162,8 @@ fun Application.configureRouting() {
                 call.respondText(e.message.orEmpty(), status = HttpStatusCode.BadRequest)
             }
         }
+
+        runRoutes { ReportRecorder.store }
 
         post("/config") {
             try {
