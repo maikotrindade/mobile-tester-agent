@@ -8,7 +8,10 @@ import io.github.cdimascio.dotenv.dotenv
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
 import java.io.File
+import java.time.Duration
 import java.time.Instant
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
@@ -40,6 +43,10 @@ data class ReportManifest(
     var steps: List<StepVerdict> = emptyList(),
     var finalOutput: String? = null,
     var error: String? = null,
+    var model: String? = null,
+    var durationMs: Long? = null,
+    var usage: TokenUsage = TokenUsage(),
+    var toolCalls: Map<String, Int> = emptyMap(),
     val videoChunks: MutableList<String> = mutableListOf(),
     val events: MutableList<ReportEvent> = mutableListOf(),
     val problems: MutableList<AppProblem> = mutableListOf()
@@ -61,6 +68,7 @@ object ReportRecorder {
     private val videoDir get() = File(rootDir, "video")
 
     @Volatile private var manifest: ReportManifest? = null
+    private var trace = RunTrace()
     @Volatile private var eventCounter: Int = 0
     @Volatile private var screenshotCounter: Int = 0
     @Volatile private var videoChunker: VideoChunker? = null
@@ -72,6 +80,7 @@ object ReportRecorder {
         if (config.screenshotsEnabled) screenshotsDir.mkdirs()
         if (config.recordingEnabled) videoDir.mkdirs()
 
+        trace = RunTrace()
         eventCounter = 0
         screenshotCounter = 0
         manifest = ReportManifest(
@@ -100,28 +109,11 @@ object ReportRecorder {
     }
 
     @Synchronized
-    fun logToolCall(toolName: String, args: String, result: String?) {
+    fun recordLlmCall(model: String, inputTokens: Int?, outputTokens: Int?, totalTokens: Int?) {
         val m = manifest ?: return
-        if (!m.logsEnabled) return
-        val now = Instant.now()
-        val prefix = result
-            ?.trimStart('"', ' ', '{', '}')
-            ?.substringBefore(' ')
-            ?.trimEnd(':', ',', '"')
-        val event = ReportEvent(
-            index = ++eventCounter,
-            timestamp = isoFmt.format(now),
-            type = "tool",
-            toolName = toolName,
-            args = args,
-            result = result,
-            resultPrefix = prefix
-        )
-        m.events.add(event)
-        logFile.appendText(
-            "[${tsFmt.format(now)}] Tool called: tool $toolName, args $args" +
-                (result?.let { " -> ${it.take(200)}" } ?: "") + "\n"
-        )
+        trace.usage = trace.usage.plus(inputTokens, outputTokens, totalTokens)
+        m.model = model
+        m.usage = trace.usage
         flush()
     }
 
@@ -146,6 +138,34 @@ object ReportRecorder {
             if (m.logsEnabled) logFile.appendText("[${tsFmt.format(now)}] App problem — ${problem.kind}: ${problem.detail}\n")
         }
         flush()
+    }
+
+    @Synchronized
+    fun recordToolCall(call: ToolCall) {
+        val m = manifest ?: return
+        trace.toolCalls.add(call)
+        m.toolCalls = trace.toolCounts()
+        if (m.logsEnabled) logToolCall(m, call)
+        flush()
+    }
+
+    private fun logToolCall(m: ReportManifest, call: ToolCall) {
+        val now = Instant.now()
+        val args = JsonObject(call.args.mapValues { JsonPrimitive(it.value) }).toString()
+        m.events.add(
+            ReportEvent(
+                index = ++eventCounter,
+                timestamp = isoFmt.format(now),
+                type = "tool",
+                toolName = call.name,
+                args = args,
+                result = call.result,
+                resultPrefix = call.result.trimStart().substringBefore(' ').trimEnd(':', ',')
+            )
+        )
+        logFile.appendText(
+            "[${tsFmt.format(now)}] Tool called: tool ${call.name}, args $args -> ${call.result.take(200)}\n"
+        )
     }
 
     @Synchronized
@@ -187,7 +207,9 @@ object ReportRecorder {
         m.error = error
         m.steps = StepVerdicts.parse(finalOutput.orEmpty(), m.steps.map { it.text })
         m.outcome = outcomeOf(status, m.steps)
-        m.endedAt = isoFmt.format(Instant.now())
+        val now = Instant.now()
+        m.endedAt = isoFmt.format(now)
+        m.durationMs = Duration.between(Instant.parse(m.startedAt), now).toMillis()
         if (m.logsEnabled) {
             logFile.appendText("[${tsFmt.format(Instant.now())}] Run ended — status=$status outcome=${m.outcome}\n")
         }

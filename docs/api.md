@@ -104,6 +104,10 @@ Returns the manifest of the latest run as JSON, or `404` when there is none. It 
 | `steps` | list | `step`, `text`, `verdict` (`PASS`, `FAIL`, `MISSING`) and `reason` for each step |
 | `finalOutput` | string or `null` | The agent's closing summary |
 | `error` | string or `null` | Why the agent failed |
+| `model` | string or `null` | Model that answered the last LLM call |
+| `durationMs` | number or `null` | Wall-clock time of the run |
+| `usage` | object | `llmCalls`, `inputTokens`, `outputTokens`, `totalTokens`, as reported by the provider |
+| `toolCalls` | object | Number of calls per tool, counted even when logs are off |
 
 `events` holds the tool calls and screenshots. Fetch a screenshot or recording with `GET /report/file?path=<path from the manifest>`.
 

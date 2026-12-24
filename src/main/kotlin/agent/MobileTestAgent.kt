@@ -5,6 +5,7 @@ package agent
 import agent.model.MobileTesterConfig
 import agent.prompt.SCENARIO_PROMPT
 import agent.reporting.ReportRecorder
+import agent.reporting.ToolCall
 import agent.strategy.TestingStrategy
 import agent.tool.mobile.health.AppHealthTools
 import agent.tool.mobile.health.CrashMonitor
@@ -78,21 +79,26 @@ object MobileTestAgent {
                 }
 
                 onToolCallCompleted { eventContext ->
-                    val resultStr = eventContext.toolResult?.toString()
-                    ReportRecorder.logToolCall(
-                        toolName = eventContext.toolName,
-                        args = eventContext.toolArgs.toString(),
-                        result = resultStr
+                    ReportRecorder.recordToolCall(
+                        ToolCall.of(eventContext.toolName, eventContext.toolArgs, eventContext.toolResult)
                     )
                     ReportRecorder.captureScreenshot(eventContext.toolName)
                     ReportRecorder.recordProblems(CrashMonitor.poll())
                 }
 
                 onToolCallFailed { eventContext ->
-                    ReportRecorder.logToolCall(
-                        toolName = eventContext.toolName,
-                        args = eventContext.toolArgs.toString(),
-                        result = "ERROR ${eventContext.message}"
+                    ReportRecorder.recordToolCall(
+                        ToolCall.of(eventContext.toolName, eventContext.toolArgs, "ERROR: ${eventContext.message}")
+                    )
+                }
+
+                onLLMCallCompleted { eventContext ->
+                    val meta = eventContext.response?.metaInfo
+                    ReportRecorder.recordLlmCall(
+                        model = eventContext.model.id,
+                        inputTokens = meta?.inputTokensCount,
+                        outputTokens = meta?.outputTokensCount,
+                        totalTokens = meta?.totalTokensCount
                     )
                 }
 
