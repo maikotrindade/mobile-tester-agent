@@ -4,6 +4,7 @@ import agent.reporting.RunStore
 import agent.reporting.RunSummary
 import agent.reporting.compareRuns
 import agent.reporting.summary
+import agent.reporting.toMarkdown
 import agent.reporting.trendOf
 import io.ktor.http.*
 import io.ktor.server.application.*
@@ -35,6 +36,12 @@ fun Route.runRoutes(store: () -> RunStore) {
     get("/runs/{id}") {
         val dir = store().dir(call.parameters["id"].orEmpty())
         call.respondManifest(dir, "Run not found")
+    }
+
+    get("/runs/{id}/markdown") {
+        val run = store().find(call.parameters["id"].orEmpty())
+            ?: return@get call.respondText("Run not found", status = HttpStatusCode.NotFound)
+        call.respondText(run.toMarkdown(), ContentType.Text.Plain)
     }
 
     get("/runs/{id}/file") {

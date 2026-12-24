@@ -74,6 +74,8 @@ class RunRoutesTest {
         File(root, "secret.txt").writeText("no")
 
         assertEquals(HttpStatusCode.OK, client.get("/runs/$id").status)
+        assertEquals(HttpStatusCode.OK, client.get("/runs/$id/markdown").status)
+        assertEquals(HttpStatusCode.NotFound, client.get("/runs/nope/markdown").status)
         assertEquals("hello", client.get("/runs/$id/file?path=log.txt").bodyAsText())
         assertEquals(HttpStatusCode.Forbidden, client.get("/runs/$id/file?path=../secret.txt").status)
         assertEquals(HttpStatusCode.NotFound, client.get("/runs/20200101-000000-000").status)
