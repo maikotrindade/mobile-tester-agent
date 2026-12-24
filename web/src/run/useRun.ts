@@ -5,13 +5,36 @@ import type { Verdict } from './verdicts';
 export interface ReportEvent {
   index: number;
   timestamp: string;
-  type: 'tool' | 'screenshot' | 'log';
+  type: 'tool' | 'screenshot' | 'log' | 'crash';
   toolName?: string | null;
   args?: string | null;
   result?: string | null;
   resultPrefix?: string | null;
   screenshotPath?: string | null;
   message?: string | null;
+}
+
+/** What backs a finding besides the agent's word, strongest first. Set by the backend. */
+export type Evidence = 'CRASH' | 'MEASURED' | 'TEXT_ON_SCREEN' | 'SCREENSHOT' | 'NONE';
+export type Severity = 'BLOCKER' | 'MAJOR' | 'MINOR' | 'COSMETIC';
+
+export interface Finding {
+  number: number;
+  title: string;
+  severity: Severity;
+  screen: string;
+  stepsToReproduce: string;
+  actual: string;
+  expected: string;
+  evidence: Evidence;
+  screenshotPath?: string | null;
+}
+
+/** A crash or a freeze that Android logged. */
+export interface AppProblem {
+  kind: 'crash' | 'not_responding';
+  id: string;
+  detail: string;
 }
 
 export interface ReportManifest {
@@ -26,6 +49,14 @@ export interface ReportManifest {
   status: 'running' | 'completed' | 'failed' | 'stopped';
   videoChunks: string[];
   events: ReportEvent[];
+  /** Missing in reports written by an older backend. */
+  mode?: 'scenario' | 'explore';
+  persona?: string | null;
+  /** The run was cut short because its actions kept showing the same screens. */
+  stuck?: boolean;
+  finalOutput?: string | null;
+  findings?: Finding[];
+  problems?: AppProblem[];
 }
 
 export type Report =
