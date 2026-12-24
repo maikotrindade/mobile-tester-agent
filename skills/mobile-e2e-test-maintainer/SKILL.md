@@ -18,7 +18,7 @@ This skill uses the runner and references of its sibling. `e2e.py` below means `
 3. **An intended change needs proof**: a commit, a changelog, a ticket, a design, or the user's word. "The screen looks different now" is not proof.
 4. **Do not rerun until green.** A failure that goes away on a rerun is a flake to diagnose, not a pass.
 5. **HTTP 200 is not a pass.** Trust only the verdict from `e2e.py run`.
-6. **One run at a time.** The backend has a single device session, and it erases its report when the next run starts.
+6. **One run at a time.** The backend has a single device session, and `/report` only shows the latest run. Earlier ones are listed in `GET /runs`.
 7. **Edit scenario files only.** Do not change app code, or the backend, unless the user asks.
 8. **Ask first** before `--clear-data` on anything but a throwaway emulator, and before rerunning scenarios that buy, send, or delete.
 
@@ -26,7 +26,7 @@ This skill uses the runner and references of its sibling. `e2e.py` below means `
 
 ### 1. Save the evidence
 
-Before running anything, keep what the failed run left behind. If it was run with `e2e.py`, that is its `e2e/results/…` folder. If it came from the dashboard or `curl`, copy the backend's report now:
+Before running anything, keep what the failed run left behind. If it was run with `e2e.py`, that is its `e2e/results/…` folder. If it came from the dashboard or `curl`, copy the backend's report now, before it is dropped from the history:
 
 ```bash
 mkdir -p e2e/results/original
