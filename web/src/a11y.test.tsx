@@ -27,6 +27,8 @@ vi.mock('./pages/home/scenarios', () => ({
 }));
 
 const manifest = {
+  runId: '20260101-100000-000',
+  durationMs: 60_000,
   startedAt: '2026-01-01T10:00:00Z',
   endedAt: '2026-01-01T10:01:00Z',
   scenario: 'Sign in works',
@@ -52,6 +54,18 @@ const manifest = {
     { index: 2, timestamp: '2026-01-01T10:00:02Z', type: 'screenshot', screenshotPath: 'screenshots/1.png' },
   ],
 };
+
+const summary = { ...manifest, stepsPassed: 1, stepsTotal: 3 };
+const history = [summary, { ...summary, runId: '20251231-100000-000', scenario: 'Search works', outcome: 'PASSED', stepsPassed: 3 }];
+
+/** Answers like the backend: the latest report, the list of runs, or one of them. */
+const serve = (latest: object = manifest) => vi.spyOn(axios, 'get').mockImplementation(async (url) => {
+  if (url === '/api/report') return { data: latest };
+  if (url === '/api/runs') return { data: history };
+  const run = history.find((r) => url === `/api/runs/${r.runId}`);
+  if (run) return { data: { ...manifest, ...run } };
+  throw Object.assign(new Error('missing'), { isAxiosError: true, response: { status: 404 } });
+});
 
 const catalog = {
   providers: [
@@ -90,12 +104,12 @@ beforeEach(() => {
   document.title = 'Mobile Tester';
   window.scrollTo = vi.fn();
   vi.restoreAllMocks();
-  vi.spyOn(axios, 'get').mockResolvedValue({ data: manifest });
+  serve();
   vi.spyOn(globalThis, 'fetch').mockImplementation(async () => Response.json(catalog));
 });
 
 describe.each(['en', 'fr'])('accessibility (%s)', (language) => {
-  it.each(['/', '/reports', '/settings', '/about', '/missing'])('%s has no axe violations', async (route) => {
+  it.each(['/', '/reports', '/reports/20251231-100000-000', '/reports/gone', '/settings', '/about', '/missing'])('%s has no axe violations', async (route) => {
     localStorage.setItem('language', language);
     await show(route);
     expect(await violations()).toEqual([]);
@@ -145,7 +159,7 @@ describe('running a scenario', () => {
 
 describe('a run this page is not waiting for', () => {
   beforeEach(() => {
-    vi.spyOn(axios, 'get').mockResolvedValue({ data: { ...manifest, status: 'running', endedAt: null } });
+    serve({ ...manifest, status: 'running', outcome: null, endedAt: null, durationMs: null });
   });
 
   it.each(['/', '/reports'])('can be stopped from %s, and a failed stop is explained', async (route) => {
@@ -176,9 +190,25 @@ describe('the report', () => {
   });
 
   it('does not call a finished run passed when a verdict is missing', async () => {
-    vi.spyOn(axios, 'get').mockResolvedValue({ data: { ...manifest, outcome: 'INCONCLUSIVE' } });
+    serve({ ...manifest, outcome: 'INCONCLUSIVE' });
     await show('/reports');
     expect(screen.getByText(/gave no verdict for at least one step/)).toBeVisible();
+  });
+});
+
+describe('the run history', () => {
+  it('opens an earlier run with its own evidence', async () => {
+    await show('/reports');
+    const runs = within(screen.getByRole('region', { name: 'Runs' }));
+    expect(runs.getAllByRole('link')[0]).toHaveAttribute('aria-current', 'page');
+    await act(async () => { fireEvent.click(runs.getByRole('link', { name: /^Search works/ })); });
+    expect(screen.getByRole('heading', { level: 1, name: 'Run report' })).toHaveFocus();
+    expect(screen.getByAltText(/Device screen/)).toHaveAttribute('src', '/api/runs/20251231-100000-000/file?path=screenshots%2F1.png');
+  });
+
+  it('says so when a run is no longer kept', async () => {
+    await show('/reports/gone');
+    expect(screen.getByText(/no longer kept/)).toBeVisible();
   });
 });
 

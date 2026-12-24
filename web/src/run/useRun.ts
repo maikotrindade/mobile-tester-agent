@@ -29,8 +29,10 @@ export interface AssertionResult {
 }
 
 export interface ReportManifest {
+  runId: string;
   startedAt: string;
   endedAt?: string | null;
+  durationMs?: number | null;
   scenario: string;
   packageName: string;
   logsEnabled: boolean;

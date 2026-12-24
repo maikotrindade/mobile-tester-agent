@@ -31,7 +31,8 @@ Defined in [web/src/App.tsx](../web/src/App.tsx) using `react-router-dom`:
 | Path | Component | Purpose |
 |---|---|---|
 | `/` | [Home](../web/src/pages/home/Home.tsx) | Author scenarios, list saved ones, run tests |
-| `/reports` | [Reports](../web/src/pages/reports/Reports.tsx) | Latest run: result, cost, step verdicts, assertions, recording, event timeline |
+| `/reports` | [Reports](../web/src/pages/reports/Reports.tsx) | Latest run: result, cost, step verdicts, assertions, recording, event timeline, list of runs |
+| `/reports/:runId` | [PastReport](../web/src/pages/reports/PastReport.tsx) | The same report for an earlier run, from [`GET /runs/{runId}`](api.md#get-runs) |
 | `/settings` | [Settings](../web/src/pages/settings/Settings.tsx) | LLM / agent configuration |
 | `/about` | [About](../web/src/pages/about/About.tsx) | System overview + architecture diagram |
 
@@ -204,7 +205,7 @@ web/
     │   └── LanguageContext.tsx      # provider + t() impl
     └── pages/
         ├── home/                    # Home, ScenarioList, StepLine, RunBoard, useDraft, scenarios
-        ├── reports/                 # Reports, Timeline, format
+        ├── reports/                 # Reports, PastReport, ReportBody, RunHistory, Timeline, format
         ├── settings/
         └── about/
 ```

@@ -1,10 +1,19 @@
-export const fileUrl = (relative: string) => `/api/report/file?path=${encodeURIComponent(relative)}`;
+import type { IconName } from '../../Icon';
+import type { ReportStatus } from '../../run/reportStatus';
+
+export const statusIcon: Record<ReportStatus, IconName> = {
+  running: 'play',
+  completed: 'dot',
+  passed: 'check',
+  failed: 'cross',
+  stopped: 'stop',
+};
+
+export const fileUrl = (runId: string, relative: string) => `/api/runs/${runId}/file?path=${encodeURIComponent(relative)}`;
 
 export const formatTime = (iso: string, language: string) => new Date(iso).toLocaleTimeString(language);
 
-export const formatDuration = (startIso: string, endIso: string) => {
-  const ms = new Date(endIso).getTime() - new Date(startIso).getTime();
-  if (!Number.isFinite(ms) || ms < 0) return '—';
+export const formatDuration = (ms: number) => {
   const totalSeconds = Math.floor(ms / 1000);
   return `${Math.floor(totalSeconds / 60)}m ${totalSeconds % 60}s`;
 };
