@@ -13,6 +13,7 @@ Full documentation lives in [docs/](docs/). Start there for anything non-trivial
 | [docs/api.md](docs/api.md) | `POST /run-test`, `POST /stop-test`, `POST /config` payloads + errors |
 | [docs/ai-agent.md](docs/ai-agent.md) | `MobileTestAgent`, strategy graph, system prompt, executors |
 | [docs/tools.md](docs/tools.md) | Tool catalog, status-prefix convention, utility layer |
+| [docs/ai-skills.md](docs/ai-skills.md) | E2E test writer and maintainer skills in `skills/`, and their runner |
 | [docs/frontend.md](docs/frontend.md) | React/Vite dashboard internals |
 | [docs/dependencies.md](docs/dependencies.md) | Every third-party library, by reason |
 
