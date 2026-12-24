@@ -5,7 +5,7 @@ This is the heart of the system. A [Koog](https://docs.koog.ai) `AIAgent` reason
 1. The `MobileTestAgent` singleton
 2. The Koog **strategy graph**
 3. The **system prompt** and why each clause exists
-4. The pluggable **LLM executors**
+4. The **LLM model catalog**
 5. The runtime **configuration** surface
 
 ---
@@ -23,7 +23,7 @@ fun updateConfiguration(newConfig: MobileTesterConfig)
 
 1. **Builds an `AIAgentConfig`** with:
    * a `prompt("mobileTester", LLMParams(temperature = …))` carrying the system message,
-   * `model = config.executorInfo.llmModel`,
+   * `model = config.model.llm`,
    * `maxAgentIterations = config.maxAgentIterations`.
 2. **Assembles a `ToolRegistry`** with `MobileTestTools()` + reporting `ReportingTools()`. Reflection-based `@Tool` discovery means new tools are picked up automatically — see [tools.md](tools.md).
 3. **Instantiates the Koog `AIAgent`** with the chosen executor, the shared [TestingStrategy](../src/main/kotlin/agent/strategy/TestingStrategy.kt), the config, and the registry.
@@ -58,15 +58,13 @@ flowchart TD
 | Node | Built-in Koog helper | Purpose |
 |---|---|---|
 | `nodeCallLLM` | `nodeLLMRequestMultiple()` | Ask the LLM what to do next; can return multiple tool calls |
-| `nodeExecuteToolMultiple` | `nodeExecuteMultipleTools(parallelTools = true)` | Run tool calls concurrently when the LLM batches them |
+| `nodeExecuteToolMultiple` | `nodeExecuteMultipleTools(parallelTools = parallelToolCalls)` | Run tool calls concurrently when the LLM batches them |
 | `nodeCompressHistory` | `nodeLLMCompressHistory<List<ReceivedToolResult>>()` | Summarize older turns to keep within context |
 | `nodeSendToolResultMultiple` | `nodeLLMSendMultipleToolResults()` | Feed tool outputs back to the LLM |
 
 ### Why a token threshold of 8000?
 
-The constant is named `MAX_TOKENS_THRESHOLD` and set to **8000** with an explanatory comment:
-
-> The previous value (1000) triggered compression on virtually every tool call, destroying step-by-step memory.
+The default is `DEFAULT_COMPRESSION_THRESHOLD`, **8000**, and Settings can change it or turn compression off. An earlier value of 1000 triggered compression on virtually every tool call, destroying step-by-step memory, so the API accepts nothing below 2000.
 
 Compression is destructive — earlier turns are summarized — so kicking it off too aggressively makes the agent forget *which step it's on*. 8000 is a pragmatic balance: high enough to preserve recent reasoning across ~10–20 tool calls, low enough to head off context-window overflow on small models.
 
@@ -130,46 +128,38 @@ Step 2: FAIL — <one-line reason>
 
 ---
 
-## 4. LLM executors
+## 4. LLM models
 
-An `ExecutorInfo` ties together a Koog `PromptExecutor` and an `LLModel`. Interface:
+[ModelCatalog.kt](../src/main/kotlin/agent/executor/ModelCatalog.kt) builds the model list from Koog's own definitions and keeps the ones that can call tools. A Koog upgrade therefore brings its new models along. An `executorInfoId` has the form `provider:model` and is matched **case-sensitively**.
 
-```kotlin
-// agent/executor/ExecutorInfo.kt
-interface ExecutorInfo {
-    val executor: PromptExecutor
-    val llmModel: LLModel
-}
-```
+| Provider prefix | Koog client | Env var |
+|---|---|---|
+| `anthropic` | `AnthropicLLMClient` | `CLAUDE_API_KEY` |
+| `openai` | `OpenAILLMClient` | `OPENAI_API_KEY` |
+| `google` | `GoogleLLMClient` | `GEMINI_API_KEY` |
+| `deepseek` *(default: `deepseek:deepseek-v4-flash`)* | `DeepSeekLLMClient` | `DEEP_SEEK_KEY` |
+| `mistral` | `MistralAILLMClient` | `MISTRAL_API_KEY` |
+| `openrouter` | `OpenRouterLLMClient` | `OPEN_ROUTER` |
+| `ollama` | `OllamaClient` (local) | — |
 
-All concrete implementations live under [agent/executor/](../src/main/kotlin/agent/executor/), grouped by provider in subdirectories (`anthropic/`, `deepSeek/`, `google/`, `openRouter/`, `ollama/`). Selected at runtime by `POST /config` (see [api.md](api.md#post-config)). The `executorInfoId` is matched **case-sensitively**.
+Amazon Bedrock is the one Koog provider left out, because it signs in with AWS credentials instead of an API key.
 
-| ID (`executorInfoId`) | Class | Model | API key env var |
-|---|---|---|---|
-| `Opus47` | `Opus47Executor` | `AnthropicModels.Opus_4_7` | `CLAUDE_API_KEY` |
-| `DeepSeekV4Flash` | `DeepSeekV4FlashExecutor` | `DeepSeekModels.DeepSeekV4Flash` | `DEEP_SEEK_KEY` |
-| `Gemini3Pro` | `Gemini3ProExecutor` | `GoogleModels.Gemini3_1Pro_Preview` | `GEMINI_API_KEY` |
-| `GPT52Pro` | `GPT52ProExecutor` | `OpenRouterModels.GPT5_2Pro` | `OPEN_ROUTER` |
-| `QWEN36B` | `QWEN36BExecutor` | `OllamaModels.Alibaba.QWEN_3_06B` | — (local) |
-| `Llama4` | `Llama4Executor` | `OllamaModels.Groq.LLAMA_3_GROK_TOOL_USE_8B` | — (local) |
-| `Grok8BExecutor` | `Grok8BExecutor` | `OllamaModels.Groq.LLAMA_3_GROK_TOOL_USE_8B` | — (local) |
+### Adjustments to Koog's list
 
-The default executor when the JVM starts is **`DeepSeekV4FlashExecutor`** — see the default value on [MobileTesterConfig](../src/main/kotlin/agent/model/MobileTesterConfig.kt). The frontend's default selection on the Settings page is `Gemini3Pro`.
+* **Newer Claude models.** Opus 5.6, Sonnet 5.6, Haiku 5.5 and Fable 5.2 are not in Koog 1.5.0, so the catalog adds them.
+* **Retired Claude models.** Koog 1.5.0 still lists Opus 4, Opus 4.1, Sonnet 4 and Sonnet 4.5. Requests to them fail, so they are hidden.
+* **Other models.** Any `provider:model` works. A model Koog does not list gets the capabilities of a recent model from the same provider (`ModelProvider.template`).
+* **Temperature.** Claude 4.7 and later answer `400` to a non-default temperature, and OpenAI's reasoning models do not take one. It is left out for those (`supportsTemperature`).
+* **Compression.** Newer Claude models can reject a conversation whose earlier turns or tools changed, which is what compression does. It stays off for Claude models outside Koog's list (`supportsCompression`).
+* **Output tokens.** Koog stops Claude at 2048 output tokens, and thinking counts towards that. The agent asks for 16000 unless `maxOutputTokens` is set.
 
-### Adding a new executor
+### API keys
 
-1. Create `agent/executor/<provider>/MyExecutor.kt` implementing `ExecutorInfo`:
-   ```kotlin
-   class MyExecutor : ExecutorInfo {
-       val dotenv = dotenv()
-       override val executor = simpleSomeProviderExecutor(dotenv["MY_API_KEY"])
-       override val llmModel = SomeProviderModels.SomeModel
-   }
-   ```
-2. Wire it into the `when` block in [MobileTesterConfigAPI.toMobileConfig()](../src/main/kotlin/server/model/MobileTesterConfigAPI.kt).
-3. (Optional) Add a `<option>` to the model dropdown in [Settings.tsx](../web/src/pages/settings/Settings.tsx).
+[ApiKeys.kt](../src/main/kotlin/agent/executor/ApiKeys.kt) uses a key sent from Settings first, then the one in `.env`. Keys from Settings stay in memory until the backend restarts. They are not logged, returned or written to disk.
 
-API keys are read via [dotenv-kotlin](https://github.com/cdimascio/dotenv-kotlin) from a `.env` file at project root.
+### Adding a provider
+
+Add an entry to `ModelProvider` and its client to `AgentModel.createClient()`. The API and the Settings page pick it up.
 
 ---
 
@@ -179,22 +169,34 @@ API keys are read via [dotenv-kotlin](https://github.com/cdimascio/dotenv-kotlin
 
 ```kotlin
 data class MobileTesterConfig(
-    var executorInfo: ExecutorInfo = DeepSeekV4FlashExecutor(),
+    var model: AgentModel = ModelCatalog.default,
     var llmTemperature: Double = 0.0,
     var maxAgentIterations: Int = 80,
-    var logTokensConsumption: Boolean = true
+    var maxOutputTokens: Int? = null,
+    var llmMaxAttempts: Int = 3,
+    var parallelToolCalls: Boolean = true,
+    var compressHistory: Boolean = true,
+    var compressionThreshold: Int = DEFAULT_COMPRESSION_THRESHOLD,
+    var logTokensConsumption: Boolean = true,
+    var logsEnabled: Boolean = true,
+    var screenshotsEnabled: Boolean = true,
+    var recordingEnabled: Boolean = false
 )
 ```
 
-It's mutated by `POST /config` via the DTO/mapper in [MobileTesterConfigAPI.kt](../src/main/kotlin/server/model/MobileTesterConfigAPI.kt). The mapper exists so the wire format can stay simple (a string id for the executor) while the internal model carries a real `ExecutorInfo` instance.
+`POST /config` replaces it through the DTO/mapper in [MobileTesterConfigAPI.kt](../src/main/kotlin/server/model/MobileTesterConfigAPI.kt), which also checks the ranges. Each run creates its own LLM client and closes it at the end, so a new key or model applies from the next run.
 
 ### Field semantics
 
 | Field | Effect |
 |---|---|
-| `executorInfo` | Which LLM client + model is used on the next `runAgent` call |
-| `llmTemperature` | Passed to `LLMParams(temperature = …)`. `0.0` = deterministic, higher = more random |
+| `model` | Provider and model used on the next `runAgent` call |
+| `llmTemperature` | Passed to `LLMParams(temperature = …)` if the model accepts it. `0.0` = deterministic, higher = more random |
 | `maxAgentIterations` | Upper bound on reasoning iterations before Koog aborts |
+| `maxOutputTokens` | Limit for each reply; `null` for the default |
+| `llmMaxAttempts` | Attempts per request, through Koog's `RetryingLLMClient` |
+| `parallelToolCalls` | Whether tool calls from one reply run at the same time |
+| `compressHistory`, `compressionThreshold` | Whether and when the history is summarized |
 | `logTokensConsumption` | Reserved for token-usage logging instrumentation |
 
 ---

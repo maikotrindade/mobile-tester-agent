@@ -37,4 +37,24 @@ class MobileTesterConfigAPITest {
         val cfg = MobileTesterConfigAPI(executorInfoId = "gemini3pro")
         assertFailsWith<IllegalArgumentException> { cfg.toMobileConfig() }
     }
+
+    @Test
+    fun `harness defaults keep the previous behaviour`() {
+        val cfg = MobileTesterConfigAPI().toMobileConfig()
+        assertEquals(8000, cfg.compressionThreshold)
+        assertEquals(true, cfg.compressHistory)
+        assertEquals(true, cfg.parallelToolCalls)
+        assertEquals(null, cfg.maxOutputTokens)
+    }
+
+    @Test
+    fun `toMobileConfig rejects out of range values`() {
+        listOf(
+            MobileTesterConfigAPI(llmTemperature = 5.0),
+            MobileTesterConfigAPI(maxAgentIterations = 0),
+            MobileTesterConfigAPI(maxOutputTokens = 1),
+            MobileTesterConfigAPI(llmMaxAttempts = 0),
+            MobileTesterConfigAPI(compressionThreshold = 100),
+        ).forEach { cfg -> assertFailsWith<IllegalArgumentException> { cfg.toMobileConfig() } }
+    }
 }

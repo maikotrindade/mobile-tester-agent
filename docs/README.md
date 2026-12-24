@@ -20,8 +20,8 @@ The **Mobile Tester Agent** is an AI-powered mobile test automation system cover
 |---|---|
 | [Architecture](architecture.md) | High-level system map, request lifecycle, runtime topology, mermaid diagrams |
 | [Getting Started](getting-started.md) | Prerequisites, environment setup, running backend + frontend, first test run |
-| [HTTP API](api.md) | `POST /run-test`, `POST /stop-test`, `POST /config`, payload shapes, status codes, examples |
-| [AI Agent](ai-agent.md) | `MobileTestAgent`, the Koog strategy graph, system prompt design, LLM executors |
+| [HTTP API](api.md) | `POST /run-test`, `POST /stop-test`, `GET /models`, `POST /api-keys`, `POST /config`, payload shapes, status codes, examples |
+| [AI Agent](ai-agent.md) | `MobileTestAgent`, the Koog strategy graph, system prompt design, LLM models |
 | [Tools](tools.md) | The full `MobileTestTools` & `ReportingTools` catalog and the ADB / UiAutomator / Media utilities behind them |
 | [AI Skills](ai-skills.md) | Skills that write and maintain E2E tests, for Claude, Codex, Gemini and Grok |
 | [Frontend (web)](frontend.md) | React 19 + Vite dashboard, pages, theming, i18n, Firestore persistence, dev proxy |

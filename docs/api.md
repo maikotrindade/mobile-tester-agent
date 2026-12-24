@@ -88,6 +88,55 @@ The dashboard's **Run Test** button toggles to **Stop Test** while a run is in p
 
 ---
 
+## `GET /models`
+
+Lists the models that can drive the agent, by provider.
+
+```json
+{
+  "providers": [
+    {
+      "id": "anthropic",
+      "name": "Anthropic",
+      "keyEnv": "CLAUDE_API_KEY",
+      "keySource": "env",
+      "models": [
+        {
+          "id": "anthropic:claude-opus-5-6",
+          "name": "claude-opus-5-6",
+          "supportsTemperature": false,
+          "supportsCompression": false
+        }
+      ]
+    }
+  ],
+  "aliases": { "Opus47": "anthropic:claude-opus-4-7" }
+}
+```
+
+`keySource` is `settings` (sent to `/api-keys`), `env` (from `.env`) or `null` (no key). The key itself is never returned.
+
+---
+
+## `POST /api-keys`
+
+Sets a provider's API key. It is kept in memory until the backend restarts, and wins over `.env`.
+
+```bash
+curl -X POST http://localhost:8080/api-keys \
+  -H "Content-Type: application/json" \
+  -d '{"provider": "openai", "apiKey": "<your key>"}'
+```
+
+| Status | When | Body |
+|---|---|---|
+| `200 OK` | Key stored. It is not checked with the provider | `API key saved until the backend restarts` |
+| `400 Bad Request` | Unreadable body, unknown provider, empty key, or a provider that needs no key | The reason, without the key |
+
+> The API has no authentication and the server listens on every network interface. Send keys over `localhost` only, and use `.env` on a shared network.
+
+---
+
 ## `GET /report`
 
 Returns the manifest of the latest run as JSON, or `404` when there is none. It is rewritten while a run is in progress.
@@ -117,28 +166,26 @@ Returns the manifest of the latest run as JSON, or `404` when there is none. It 
 
 Updates the agent's runtime configuration. Survives until the JVM restarts.
 
+Each call replaces the **whole** configuration: a field left out goes back to its default.
+
 ### Request body
 
 | Field | Type | Default | Description |
 |---|---|---|---|
-| `executorInfoId` | string | `"Gemini3Pro"` | Case-sensitive. One of: `Opus47`, `DeepSeekV4Flash`, `Gemini3Pro`, `GPT52Pro`, `QWEN36B`, `Llama4`, `Grok8BExecutor` |
-| `llmTemperature` | double | `0.0` | Forwarded to `LLMParams.temperature`. `0` = deterministic |
-| `maxAgentIterations` | int | `50` | Hard cap on agent reasoning steps before it gives up |
+| `executorInfoId` | string | `"Gemini3Pro"` | `provider:model`, case-sensitive, such as `anthropic:claude-opus-5-6`. See [`GET /models`](#get-models) |
+| `llmTemperature` | double | `0.0` | From 0 to 2. Not sent to models that reject it |
+| `maxOutputTokens` | int or null | `null` | At least 256. `null` uses the default: 16000 for Anthropic, the client's own default elsewhere |
+| `maxAgentIterations` | int | `50` | From 1 to 200. Hard cap on agent steps before it gives up |
+| `llmMaxAttempts` | int | `3` | From 1 to 10. Tries per model request when the provider is busy or fails |
+| `parallelToolCalls` | boolean | `true` | Run tool calls from one reply at the same time |
+| `compressHistory` | boolean | `true` | Summarize earlier turns in long runs. Ignored for models that reject it |
+| `compressionThreshold` | int | `8000` | At least 2000. Token usage that triggers compression |
+| `logsEnabled` | boolean | `true` | Record tool calls in the report |
+| `screenshotsEnabled` | boolean | `true` | Take a screenshot after each tool call |
+| `recordingEnabled` | boolean | `false` | Record the screen |
 | `logTokensConsumption` | boolean | `false` | Currently a config flag only — wire-up TBD |
 
-Defined in [server/model/MobileTesterConfigAPI.kt](../src/main/kotlin/server/model/MobileTesterConfigAPI.kt). The `toMobileConfig()` extension function maps `executorInfoId` strings to concrete `ExecutorInfo` instances:
-
-```kotlin
-"Opus47"          -> Opus47Executor()
-"DeepSeekV4Flash" -> DeepSeekV4FlashExecutor()
-"Gemini3Pro"      -> Gemini3ProExecutor()
-"QWEN36B"         -> QWEN36BExecutor()
-"Llama4"          -> Llama4Executor()
-"GPT52Pro"        -> GPT52ProExecutor()
-"Grok8BExecutor"  -> Grok8BExecutor()
-```
-
-An unknown id triggers `400 Bad Request` with `Invalid configuration: Unknown executorInfoId: <id>`.
+Defined in [server/model/MobileTesterConfigAPI.kt](../src/main/kotlin/server/model/MobileTesterConfigAPI.kt). A model that is not in the list is accepted as long as its provider is known, so a typo only fails when a test runs. These older ids still work: `Opus47`, `DeepSeekV4Flash`, `Gemini3Pro`, `GPT52Pro`, `QWEN36B`, `Llama4`, `Grok8BExecutor`.
 
 ### Example
 
@@ -146,8 +193,7 @@ An unknown id triggers `400 Bad Request` with `Invalid configuration: Unknown ex
 curl -X POST http://localhost:8080/config \
   -H "Content-Type: application/json" \
   -d '{
-    "executorInfoId": "Opus47",
-    "llmTemperature": 0.0,
+    "executorInfoId": "anthropic:claude-opus-5-6",
     "maxAgentIterations": 80,
     "logTokensConsumption": true
   }'
@@ -161,7 +207,7 @@ curl -X POST http://localhost:8080/config \
 
 | Status | When | Body |
 |---|---|---|
-| `400 Bad Request` | Deserialization failure or unknown executor | `Invalid configuration: <reason>` |
+| `400 Bad Request` | Unreadable body, unknown provider, value out of range, or no API key for the provider | `Invalid configuration: <reason>` |
 
 ---
 

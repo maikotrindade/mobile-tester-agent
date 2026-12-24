@@ -88,8 +88,8 @@ Detailed design lives in [docs/](docs/):
 |---|---|
 | [Architecture](docs/architecture.md) | Runtime topology, request lifecycle, module map |
 | [Getting Started](docs/getting-started.md) | Prerequisites, env vars, first test run |
-| [HTTP API](docs/api.md) | `POST /run-test`, `POST /stop-test`, `POST /config`, payloads and errors |
-| [AI Agent](docs/ai-agent.md) | Strategy graph, system prompt, LLM executors |
+| [HTTP API](docs/api.md) | `POST /run-test`, `POST /stop-test`, `GET /models`, `POST /api-keys`, `POST /config`, payloads and errors |
+| [AI Agent](docs/ai-agent.md) | Strategy graph, system prompt, LLM models |
 | [Tools](docs/tools.md) | Full `MobileTestTools` catalog and ADB/UiAutomator utilities |
 | [AI Skills](docs/ai-skills.md) | Skills for Claude, Codex, Gemini and Grok that write and maintain E2E tests |
 | [Frontend (web)](docs/frontend.md) | React 19 + Vite dashboard, theming, i18n, Firestore |

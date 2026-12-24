@@ -42,17 +42,24 @@ object MobileTestAgent {
 
     suspend fun runAgent(goal: String, packageName: String, steps: List<String>): String = supervisorScope {
         val appPackage = packageName
+        val config = config
+        val model = config.model
+        val executor = model.createExecutor(config.llmMaxAttempts)
         val resultDeferred = CompletableDeferred<String>()
 
         ReportRecorder.startRun(goal, appPackage, steps, config)
         AdbUtils.connectDevice()
         CrashMonitor.start(appPackage)
 
+        val llmParams = LLMParams(
+            temperature = config.llmTemperature.takeIf { model.supportsTemperature },
+            maxTokens = config.maxOutputTokens ?: model.defaultMaxOutputTokens
+        )
         val agentConfig = AIAgentConfig(
-            prompt = prompt("mobileTester", LLMParams(temperature = config.llmTemperature)) {
+            prompt = prompt("mobileTester", llmParams) {
                 system(SCENARIO_PROMPT)
             },
-            model = config.executorInfo.llmModel,
+            model = model.llm,
             maxAgentIterations = config.maxAgentIterations
         )
 
@@ -62,8 +69,11 @@ object MobileTestAgent {
         }
 
         val agent = AIAgent(
-            promptExecutor = config.executorInfo.executor,
-            strategy = TestingStrategy.strategy,
+            promptExecutor = executor,
+            strategy = TestingStrategy.create(
+                compressAbove = config.compressionThreshold.takeIf { config.compressHistory && model.supportsCompression },
+                parallelTools = config.parallelToolCalls
+            ),
             agentConfig = agentConfig,
             toolRegistry = toolRegistry
         ) {
@@ -163,6 +173,7 @@ object MobileTestAgent {
             resultDeferred.await()
         } finally {
             currentJob = null
+            executor.close()
         }
     }
 
