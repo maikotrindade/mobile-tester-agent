@@ -88,6 +88,13 @@ class MaestroFlowTest {
     }
 
     @Test
+    fun `a system dialog is optional in the flow`() {
+        val pressed = call("handleDialog", "OK: pressed 'Allow' in dialog 'Allow X?' with buttons 'Allow', 'Deny'", "action" to "accept")
+        assertEquals("- tapOn:\n    text: \"Allow\"\n    optional: true", commands(pressed))
+        assertEquals("", commands(call("handleDialog", "OK: dialog 'Allow X?' with buttons 'Allow'")))
+    }
+
+    @Test
     fun `exports presses by name`() {
         assertEquals("- longPressOn:\n    text: \"Draft\"", commands(call("longPress", "OK: long-pressed 'Draft'\nNo visible change.", "text" to "@e5")))
         assertEquals("- doubleTapOn:\n    text: \"Photo\"", commands(call("doubleTap", "OK: double-tapped 'Photo'", "text" to "Photo")))

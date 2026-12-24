@@ -25,6 +25,7 @@ val SCENARIO_PROMPT = """
            - If NOT_VISIBLE, call waitForElement if it may still load, or scrollUntilVisible if it may be off screen.
            - If NOT_FOUND, vary the selector (try synonyms, case, partial text) or switch selectorType.
            - If AMBIGUOUS, nothing was tapped: retry with the listed position that fits the step.
+           - If a system dialog covers the app (permission, not responding), call handleDialog.
            - If the app is gone or the launcher shows up, call checkAppHealth. A crash is a FAIL.
          Do not repeat the same failing action more than TWICE. After that, mark the step FAIL and continue.
 
