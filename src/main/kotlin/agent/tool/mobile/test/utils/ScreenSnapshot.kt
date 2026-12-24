@@ -24,7 +24,7 @@ data class ScreenElement(
 
 object ScreenSnapshot {
     private const val MAX_LABEL = 160
-    private const val SYSTEM_UI = "com.android.systemui"
+    const val SYSTEM_UI = "com.android.systemui"
 
     /**
      * Reduces the hierarchy to what a tester would point at: controls, inputs, scroll areas and text.

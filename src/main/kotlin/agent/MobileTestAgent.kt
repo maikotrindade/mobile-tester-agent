@@ -17,6 +17,7 @@ import agent.tool.mobile.health.AppHealthTools
 import agent.tool.mobile.health.CrashMonitor
 import agent.tool.mobile.health.LoopGuard
 import agent.tool.mobile.test.MobileTestTools
+import agent.tool.mobile.test.WaitTools
 import agent.tool.mobile.test.utils.AdbUtils
 import ai.koog.agents.core.agent.AIAgent
 import ai.koog.agents.core.agent.GraphAIAgent
@@ -126,6 +127,7 @@ object MobileTestAgent {
 
         val toolRegistry = ToolRegistry {
             tools(MobileTestTools())
+            tools(WaitTools())
             tools(AppHealthTools())
             if (exploring) tools(ExplorationTools())
         }
