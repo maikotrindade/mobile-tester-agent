@@ -107,13 +107,17 @@ Preferred tap. `text` is a ref (`@e5`) or a selector. Matches inside the same bu
 Fallback when selectors can't find an element. Sends `adb shell input tap`.
 
 #### `inputText(fieldSelector: String, text: String, selectorType: String = "any"): String`
-Taps the input field (using the same selector logic as `tap`), encodes spaces as `%s`, then `adb shell input text`. Auto-calls `hideKeyboard` on success so the next UI query isn't obstructed.
+Taps the field (same selector logic as `tap`), deletes what it holds, types `text`, reads the field back, and hides the keyboard. Returns:
+* `OK: typed '<text>' into '<selector>'`, with `, but the field shows '<other>'` when the app changed it (a phone mask, a length limit)
+* `ERROR: ...` when the tap put no text field in focus, the field stayed empty, or the text has a character `adb shell input text` cannot type (anything but printable ASCII). In that last case nothing is typed
+
+The text is quoted for the device shell, so `& ; $ ' "` and similar are typed as they are. See `TextInput.kt`.
 
 #### `goBack(): String`
 `adb shell input keyevent 4` (KEYCODE_BACK). Returns `OK: pressed back` or `ERROR: ...`.
 
 #### `hideKeyboard(): String`
-Also `KEYCODE_BACK`. **Why not `KEYCODE_ESCAPE`?** On the target device, ESC (111) leaves the keyboard up; BACK (4) dismisses it on first press. Waits 500ms for the keyboard animation to complete before returning, so the next UI query reads a stable layout. Documented inline in [MobileTestTools.kt:230](../src/main/kotlin/agent/tool/mobile/test/MobileTestTools.kt).
+`KEYCODE_BACK`, sent only while a keyboard is showing (`mInputShown` in `dumpsys input_method`), because without one Back leaves the screen. **Why not `KEYCODE_ESCAPE`?** On the target device, ESC (111) leaves the keyboard up; BACK (4) dismisses it on first press. Waits 500ms for the keyboard animation to complete before returning, so the next UI query reads a stable layout.
 
 ---
 
@@ -209,7 +213,6 @@ The `@Tool` methods are thin wrappers — the real work lives in three utility o
 * **`findTarget(text, selectorType, position)`** — the one element an action should hit, or the message that explains why there is none.
 * **`tapMatch(match)`** — `adb shell input tap <cx> <cy>` on it.
 * **`tapByCoordinates(x, y)`** — same, raw coordinates.
-* **`inputTextBySelector(selector, text, selectorType)`** — tap the field, then `adb shell input text` with spaces encoded as `%s` (a quirk of `input text`).
 * **`scrollScreenVertically(distance, durationMs)`** / **`scrollScreenHorizontally(...)`** — adaptive swipe: start coords are 75% or 25% of the screen dimension depending on direction sign, end coords are clamped to the screen.
 * **`getScreenSize()`** — parses `WxH` from `wm size`.
 

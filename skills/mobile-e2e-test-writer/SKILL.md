@@ -29,7 +29,7 @@ You write scenarios. A separate LLM agent inside mobile-tester-agent executes th
 e2e.py doctor --package <applicationId>
 ```
 
-Fix whatever it reports before writing anything. Start the backend with `./gradlew run` in the mobile-tester-agent repository. On an emulator, set `adb shell settings put secure show_ime_with_hard_keyboard 1`: `inputText` presses Back to hide the keyboard, and with no keyboard on screen that Back leaves the page.
+Fix whatever it reports before writing anything. Start the backend with `./gradlew run` in the mobile-tester-agent repository.
 
 ### 2. Understand the app
 

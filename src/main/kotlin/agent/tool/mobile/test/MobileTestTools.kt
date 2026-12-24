@@ -3,6 +3,7 @@ package agent.tool.mobile.test
 import agent.tool.mobile.test.utils.AdbUtils
 import agent.tool.mobile.test.utils.ScreenSnapshot
 import agent.tool.mobile.test.utils.TargetLookup
+import agent.tool.mobile.test.utils.TextInput
 import agent.tool.mobile.test.utils.UiAutomatorUtils
 import ai.koog.agents.core.tools.annotations.LLMDescription
 import ai.koog.agents.core.tools.annotations.Tool
@@ -239,22 +240,21 @@ class MobileTestTools : ToolSet {
 
     @Tool
     @LLMDescription(
-        "Type text into an input field identified by selector. Auto-hides the keyboard after typing. " +
+        "Type text into an input field identified by selector. Replaces what the field holds, reads it back, " +
+                "and hides the keyboard. " +
                 "Returns 'OK: typed ...', 'NOT_FOUND: ...', or 'ERROR: ...'."
     )
     fun inputText(
         @LLMDescription("A ref from perceiveScreen ('@e5'), or the field's label, text, content-desc, or resource-id. Required.")
         fieldSelector: String = "",
-        @LLMDescription("Text to type. Required.")
+        @LLMDescription("The full text the field should hold. One line of plain ASCII. Required.")
         text: String = "",
         @LLMDescription("Attribute to match on: 'text', 'content-desc', 'resource-id', or 'any' (default).")
         selectorType: String = "any"
     ): String {
         if (fieldSelector.isBlank()) return "ERROR: inputText requires a non-empty 'fieldSelector'"
         if (text.isBlank()) return "ERROR: inputText requires a non-empty 'text' value"
-        val result = UiAutomatorUtils.inputTextBySelector(fieldSelector, text, selectorType)
-        if (result.startsWith("OK")) hideKeyboard()
-        return UiAutomatorUtils.withChanges(result)
+        return TextInput.type(fieldSelector, text, selectorType)
     }
 
     @Tool
@@ -273,10 +273,8 @@ class MobileTestTools : ToolSet {
     fun hideKeyboard(): String {
         // KEYCODE_BACK (4) is the only reliable way to dismiss the soft keyboard on this device.
         // KEYCODE_ESCAPE (111) leaves the keyboard showing. BACK dismisses keyboard on first press;
-        // a second press would navigate back, but only if keyboard is already gone.
-        val result = AdbUtils.runAdb("shell", "input", "keyevent", "4")
-        Thread.sleep(500) // wait for keyboard animation to complete before next UI query
-        return if (result.contains("Error")) "ERROR: hide keyboard failed: $result" else "OK: keyboard hidden"
+        // a second press would navigate back, so it is only sent while a keyboard is showing.
+        return TextInput.hideKeyboard()
     }
 
     @Tool
