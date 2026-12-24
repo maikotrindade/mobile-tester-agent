@@ -5,23 +5,23 @@ import { Icon } from '../../Icon';
 import { useLanguage } from '../../i18n/useLanguage';
 import { usePageTitle } from '../../usePageTitle';
 import type { Message } from '../../run/useRun';
+import { useModels } from './useModels';
 
-const MODELS = [
-  ['Opus47', 'Claude Opus 4.7'],
-  ['DeepSeekV4Flash', 'DeepSeek V4 Flash'],
-  ['Gemini3Pro', 'Gemini 3 Pro'],
-  ['GPT52Pro', 'GPT-5.2 Pro'],
-  ['QWEN36B', 'QWEN 3 6B'],
-  ['Llama4', 'Llama 4'],
-  ['Grok8BExecutor', 'Grok 8B'],
-];
+/** Select value for a model that is not in the list. */
+const CUSTOM = 'custom';
 
 const read = (key: string, fallback: string) => localStorage.getItem(key) || fallback;
 
 const loadSettings = () => ({
   executorInfoId: read('executorInfoId', ''),
-  llmTemperature: read('llmTemperature', '0.2'),
+  // Older versions allowed values that no provider accepts.
+  llmTemperature: String(Math.min(1, Number(read('llmTemperature', '0.2')))),
   maxAgentIterations: read('maxAgentIterations', '50'),
+  maxOutputTokens: read('maxOutputTokens', ''),
+  llmMaxAttempts: read('llmMaxAttempts', '3'),
+  parallelToolCalls: read('parallelToolCalls', 'true') === 'true',
+  compressHistory: read('compressHistory', 'true') === 'true',
+  compressionThreshold: read('compressionThreshold', '8000'),
   logsEnabled: read('logsEnabled', 'true') === 'true',
   screenshotsEnabled: read('screenshotsEnabled', 'true') === 'true',
   recordingEnabled: read('recordingEnabled', 'false') === 'true',
@@ -30,14 +30,19 @@ const loadSettings = () => ({
 });
 
 type SettingsForm = ReturnType<typeof loadSettings>;
+type Toggle = { [K in keyof SettingsForm]: SettingsForm[K] extends boolean ? K : never }[keyof SettingsForm];
 type Errors = Partial<Record<keyof SettingsForm, Message['key']>>;
 
 function validate(form: SettingsForm): Errors {
   const errors: Errors = {};
-  const iterations = Number(form.maxAgentIterations);
-  if (!form.executorInfoId) errors.executorInfoId = 'settings.errModel';
-  if (!Number.isInteger(iterations) || iterations < 1 || iterations > 200) {
-    errors.maxAgentIterations = 'settings.errIterations';
+  const whole = (value: string, min: number, max = Infinity) =>
+    value.trim() !== '' && Number.isInteger(Number(value)) && Number(value) >= min && Number(value) <= max;
+  if (!form.executorInfoId.trim()) errors.executorInfoId = 'settings.errModel';
+  if (!whole(form.maxAgentIterations, 1, 200)) errors.maxAgentIterations = 'settings.errIterations';
+  if (form.maxOutputTokens.trim() && !whole(form.maxOutputTokens, 256)) errors.maxOutputTokens = 'settings.errOutputTokens';
+  if (!whole(form.llmMaxAttempts, 1, 10)) errors.llmMaxAttempts = 'settings.errAttempts';
+  if (form.compressHistory && !whole(form.compressionThreshold, 2000)) {
+    errors.compressionThreshold = 'settings.errCompression';
   }
   if (!/^https?:\/\/\S+$/.test(form.apiBaseUrl)) errors.apiBaseUrl = 'settings.errUrl';
   return errors;
@@ -60,6 +65,17 @@ const Settings = () => {
   const [saving, setSaving] = useState(false);
   const [result, setResult] = useState<{ ok: boolean; message: Message } | null>(null);
   const formRef = useRef<HTMLFormElement>(null);
+  const { catalog, failed: modelsFailed, reload } = useModels();
+  const [customModel, setCustomModel] = useState(false);
+  // Kept out of `form` so that it is never written to localStorage.
+  const [apiKey, setApiKey] = useState('');
+
+  const modelId = catalog?.aliases[form.executorInfoId] ?? form.executorInfoId;
+  const provider = catalog?.providers.find((p) => p.id === modelId.split(':')[0]);
+  const model = provider?.models.find((m) => m.id === modelId);
+  const isCustom = customModel || (catalog !== null && modelId !== '' && !model);
+  const temperatureOff = model?.supportsTemperature === false;
+  const compressionOff = model?.supportsCompression === false;
 
   const set = <K extends keyof SettingsForm>(key: K, value: SettingsForm[K]) => {
     setForm((prev) => ({ ...prev, [key]: value }));
@@ -84,13 +100,32 @@ const Settings = () => {
     setSaving(true);
     setResult(null);
     try {
+      if (provider?.keyEnv && apiKey.trim()) {
+        const keyResponse = await fetch('/api/api-keys', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ provider: provider.id, apiKey }),
+        });
+        if (!keyResponse.ok) {
+          const message = await keyResponse.text();
+          setResult({ ok: false, message: message ? { key: 'settings.failedSaved', vars: { message } } : { key: 'settings.errorSaving' } });
+          return;
+        }
+        setApiKey('');
+        void reload();
+      }
       const response = await fetch('/api/config', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           ...form,
+          executorInfoId: modelId.trim(),
           llmTemperature: Number(form.llmTemperature),
           maxAgentIterations: Number(form.maxAgentIterations),
+          maxOutputTokens: form.maxOutputTokens.trim() ? Number(form.maxOutputTokens) : null,
+          llmMaxAttempts: Number(form.llmMaxAttempts),
+          // An invalid threshold can only be here while compression is off.
+          compressionThreshold: Math.max(2000, Math.trunc(Number(form.compressionThreshold)) || 8000),
         }),
       });
       const body = await response.text();
@@ -119,11 +154,18 @@ const Settings = () => {
       <p id={`${name}-help`} className={ui.help}>{help}</p>
     </>
   );
-  const checkbox = (name: 'logsEnabled' | 'screenshotsEnabled' | 'recordingEnabled', label: string, help: string) => (
+  const checkbox = (name: Toggle, label: string, help: string) => (
     <div className={styles.check}>
       <input type="checkbox" {...describe(name)} checked={form[name]} onChange={(e) => set(name, e.target.checked)} />
       <label htmlFor={name}>{label}</label>
       <p id={`${name}-help`} className={ui.help}>{help}</p>
+    </div>
+  );
+  const number = (name: 'maxAgentIterations' | 'maxOutputTokens' | 'llmMaxAttempts' | 'compressionThreshold', label: string, help: string, limits: { min: number; max?: number; placeholder?: string }) => (
+    <div className={ui.field}>
+      <label htmlFor={name} className={ui.label}>{label}</label>
+      <input type="number" className={`${ui.input} ${styles.short}`} {...describe(name)} {...limits} value={form[name]} onChange={(e) => set(name, e.target.value)} />
+      {notes(name, help)}
     </div>
   );
 
@@ -144,26 +186,72 @@ const Settings = () => {
 
       <Section title={t('settings.modelSection')}>
         <div className={ui.field}>
-          <label htmlFor="executorInfoId" className={ui.label}>{t('settings.selectModelLabel')}</label>
-          <select className={ui.input} {...describe('executorInfoId')} aria-describedby={errors.executorInfoId && 'executorInfoId-error'} required value={form.executorInfoId} onChange={(e) => set('executorInfoId', e.target.value)}>
+          <label htmlFor="model" className={ui.label}>{t('settings.selectModelLabel')}</label>
+          <select
+            id="model"
+            name={isCustom ? undefined : 'executorInfoId'}
+            className={ui.input}
+            required
+            aria-invalid={!isCustom && errors.executorInfoId ? true : undefined}
+            aria-describedby={!isCustom && errors.executorInfoId ? 'executorInfoId-error model-help' : 'model-help'}
+            value={isCustom ? CUSTOM : modelId}
+            onChange={(e) => {
+              const custom = e.target.value === CUSTOM;
+              setCustomModel(custom);
+              setApiKey('');
+              if (!custom) set('executorInfoId', e.target.value);
+            }}
+          >
             <option value="">{t('settings.selectModelPlaceholder')}</option>
-            {MODELS.map(([id, name]) => <option key={id} value={id}>{name}</option>)}
+            {!catalog && modelId && <option value={modelId}>{modelId}</option>}
+            {catalog?.providers.map((p) => (
+              <optgroup key={p.id} label={p.name}>
+                {p.models.map((m) => <option key={m.id} value={m.id}>{m.name}</option>)}
+              </optgroup>
+            ))}
+            <option value={CUSTOM}>{t('settings.customModelOption')}</option>
           </select>
-          {errors.executorInfoId && <p id="executorInfoId-error" className={ui.error}><Icon name="alert" />{t(errors.executorInfoId)}</p>}
+          {!isCustom && errors.executorInfoId && <p id="executorInfoId-error" className={ui.error}><Icon name="alert" />{t(errors.executorInfoId)}</p>}
+          {modelsFailed && (
+            <p className={ui.error} role="alert"><Icon name="alert" />{t('settings.modelsFailed')}</p>
+          )}
+          {modelsFailed && <button type="button" className={ui.button} onClick={() => void reload()}>{t('settings.modelsRetry')}</button>}
+          <p id="model-help" className={ui.help}>{t('settings.selectModelHelp')}</p>
         </div>
+        {isCustom && (
+          <div className={ui.field}>
+            <label htmlFor="executorInfoId" className={ui.label}>{t('settings.customModelLabel')}</label>
+            <input type="text" className={`${ui.input} ${styles.code}`} {...describe('executorInfoId')} required value={form.executorInfoId} placeholder="anthropic:claude-opus-5-6" autoCapitalize="none" autoComplete="off" spellCheck={false} onChange={(e) => { setCustomModel(true); set('executorInfoId', e.target.value); }} />
+            {notes('executorInfoId', t('settings.customModelHelp', { providers: catalog?.providers.map((p) => p.id).join(', ') ?? '' }))}
+          </div>
+        )}
+        {provider?.keyEnv && (
+          <div className={ui.field}>
+            <label htmlFor="apiKey" className={ui.label}>{t('settings.apiKeyLabel', { provider: provider.name })}</label>
+            <input type="password" id="apiKey" aria-describedby="apiKey-help" className={`${ui.input} ${styles.code}`} value={apiKey} autoComplete="off" spellCheck={false} onChange={(e) => { setApiKey(e.target.value); setResult(null); }} />
+            <p id="apiKey-help" className={ui.help}>
+              {t(provider.keySource === 'env' ? 'settings.apiKeyFromEnv' : provider.keySource === 'settings' ? 'settings.apiKeyFromSettings' : 'settings.apiKeyMissing', { env: provider.keyEnv })}
+              {' '}{t('settings.apiKeyHelp')}
+            </p>
+          </div>
+        )}
         <div className={ui.field}>
           <div className={styles.rangeHead}>
             <label htmlFor="llmTemperature" className={ui.label}>{t('settings.llmTemperatureLabel')}</label>
             <output htmlFor="llmTemperature" aria-live="off">{form.llmTemperature}</output>
           </div>
-          <input type="range" className={styles.range} {...describe('llmTemperature')} min="0" max="10" step="0.2" value={form.llmTemperature} onChange={(e) => set('llmTemperature', e.target.value)} />
-          {notes('llmTemperature', t('settings.llmTemperatureHelp'))}
+          <input type="range" className={styles.range} {...describe('llmTemperature')} min="0" max="1" step="0.1" disabled={temperatureOff} value={form.llmTemperature} onChange={(e) => set('llmTemperature', e.target.value)} />
+          {notes('llmTemperature', t(temperatureOff ? 'settings.llmTemperatureOff' : 'settings.llmTemperatureHelp'))}
         </div>
-        <div className={ui.field}>
-          <label htmlFor="maxAgentIterations" className={ui.label}>{t('settings.maxIterationsLabel')}</label>
-          <input type="number" className={`${ui.input} ${styles.short}`} {...describe('maxAgentIterations')} min="1" max="200" required value={form.maxAgentIterations} onChange={(e) => set('maxAgentIterations', e.target.value)} />
-          {notes('maxAgentIterations', t('settings.maxIterationsHelp'))}
-        </div>
+        {number('maxOutputTokens', t('settings.outputTokensLabel'), t('settings.outputTokensHelp'), { min: 256, placeholder: t('settings.outputTokensPlaceholder') })}
+      </Section>
+
+      <Section title={t('settings.harnessSection')}>
+        {number('maxAgentIterations', t('settings.maxIterationsLabel'), t('settings.maxIterationsHelp'), { min: 1, max: 200 })}
+        {number('llmMaxAttempts', t('settings.attemptsLabel'), t('settings.attemptsHelp'), { min: 1, max: 10 })}
+        {checkbox('parallelToolCalls', t('settings.parallelLabel'), t('settings.parallelHelp'))}
+        {checkbox('compressHistory', t('settings.compressLabel'), t(compressionOff ? 'settings.compressOff' : 'settings.compressHelp'))}
+        {form.compressHistory && !compressionOff && number('compressionThreshold', t('settings.thresholdLabel'), t('settings.thresholdHelp'), { min: 2000 })}
       </Section>
 
       <Section title={t('settings.evidenceSection')}>
