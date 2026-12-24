@@ -65,11 +65,18 @@ export type Report =
   | { state: 'unreachable' }
   | { state: 'ready'; manifest: ReportManifest };
 
+/** Stands in for a scenario id when the run is an exploration. */
+export const EXPLORATION = 'exploration';
+
 export interface RunRequest {
   scenarioId: string;
   goal: string;
   packageName: string;
   steps: string[];
+  /** Id of the persona the agent acts as. */
+  persona?: string;
+  /** Only for an exploration. */
+  maxActions?: number;
 }
 
 /** A message kept as a key so it follows the language toggle. */
