@@ -50,8 +50,8 @@ Mid-run app switch (e.g. open Settings to toggle airplane mode, return to the ap
 
 ### Discovery
 
-#### `findUiElementsByText(text: String, selectorType: String = "any"): List<UiMatchResult>`
-Searches the dumped UI hierarchy for nodes whose `text`, `content-desc`, or `resource-id` contains the given fragment (case-insensitive, substring). `selectorType` ∈ `{"text", "content-desc", "resource-id", "any"}`. Returns a list of `UiMatchResult(value, cx, cy)` — `cx,cy` is the computed tap center.
+#### `findUiElementsByText(text: String, selectorType: String = "any"): String`
+Searches the current screen for nodes whose `text`, `content-desc`, or `resource-id` contains the given fragment (case-insensitive). When a node matches the whole value, only whole-value matches are returned, so `Home` does not also hit `home_button`. `selectorType` ∈ `{"text", "content-desc", "resource-id", "any"}`. Returns `OK: <n> match(es)` with one `position=<i> '<value>' at (x,y)` line per match, `NOT_FOUND: ...`, or `ERROR: ...` when the screen could not be read.
 
 #### `getScreenDump(): String`
 Returns the raw UI hierarchy XML (truncated to ~2KB). Use as a last resort when `findUiElementsByText` keeps coming back empty — the model is told to prefer the targeted query.
@@ -109,7 +109,7 @@ Same idea for the X axis. Positive = right; negative = left.
 After an action, confirm the expected element is on screen. Returns `VISIBLE: <n> match(es)` or `NOT_VISIBLE: '<text>' not on screen`.
 
 #### `verifyElementNotVisible(text: String, selectorType: String = "any"): String`
-Confirms a screen transition: the element you expected to leave is gone. Returns `OK: '<text>' is not visible (as expected)` or `NOT_VISIBLE: '<text>' is still visible (...)`.
+Confirms a screen transition: the element you expected to leave is gone. An unreadable screen returns `ERROR`, not a pass. Returns `OK: '<text>' is not visible (as expected)` or `NOT_VISIBLE: '<text>' is still visible (...)`.
 
 ---
 
@@ -173,8 +173,9 @@ The `@Tool` methods are thin wrappers — the real work lives in three utility o
 
 [agent/tool/mobile/test/utils/UiAutomatorUtils.kt](../src/main/kotlin/agent/tool/mobile/test/utils/UiAutomatorUtils.kt) handles:
 
-* **`dumpUiHierarchy()`** — `uiautomator dump` to `/sdcard/window_dump.xml`, `cat`s it back, and strips noisy attributes (`index`, `package`, `class`, `checkable`, …) to slim the LLM's context.
-* **`findUiElementsByText(text, selectorType)`** — builds a regex against the requested attribute(s) plus `bounds="[x1,y1][x2,y2]"`, finds all matches, computes the tap center `( (x1+x2)/2, (y1+y2)/2 )`, returns `List<UiMatchResult>`.
+* **`dumpUiHierarchy()`** — removes the previous dump, runs `uiautomator dump` to `/sdcard/window_dump.xml`, `cat`s it back (one retry), and strips noisy attributes (`index`, `package`, `class`, `checkable`, …) to slim the LLM's context.
+* **`readScreen()`** — dumps the hierarchy and parses it with `UiHierarchy.parse`. Returns `null` when the screen could not be read. Tools turn that into `ERROR`, never into "not found" or "not visible".
+* **`findUiElementsByText(text, selectorType)`** — `readScreen()` + `UiHierarchy.find`, with the tap center of each match.
 * **`tapByText(matches, position)`** — `adb shell input tap <cx> <cy>` on the chosen match.
 * **`tapByCoordinates(x, y)`** — same, raw coordinates.
 * **`inputTextBySelector(selector, text, selectorType)`** — tap the field, then `adb shell input text` with spaces encoded as `%s` (a quirk of `input text`).

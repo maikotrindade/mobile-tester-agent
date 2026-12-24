@@ -8,7 +8,6 @@
 | Slow load | `Wait 3 seconds, then verify …`, sized from the code or the evidence | Add waits everywhere |
 | Wrong element tapped | Add the kind of control and its place: `the 'Search' tab in the bottom navigation bar` | Rely on "the second one" when a unique label exists |
 | Short-lived snackbar missed | Check the lasting result (the new item is in the list) | Delete the check |
-| Screen contains `Error` | Move that check to `expect`, which reads the screen without the agent | Drop the check |
 | Label with `&` or quotes | Match a fragment without them that is still unique | Match a single common word |
 | Leftover state | Make the steps work from any state, or run with `--clear-data` | Depend on another scenario running first |
 | Changing data | Assert on structure or on data the test created | Assert on today's value |
