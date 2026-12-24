@@ -9,6 +9,7 @@ import agent.exploration.Finding
 import agent.model.MobileTesterConfig
 import agent.model.RunOptions
 import agent.tool.mobile.health.AppLog
+import agent.tool.mobile.health.AppPerformance
 import agent.tool.mobile.health.AppProblem
 import agent.tool.mobile.health.CrashMonitor
 import agent.tool.mobile.health.LoopGuard
@@ -67,6 +68,7 @@ data class ReportManifest(
     val videoChunks: MutableList<String> = mutableListOf(),
     /** File in the report folder with what the app logged. */
     var appLog: String? = null,
+    var performance: AppPerformance? = null,
     val events: MutableList<ReportEvent> = mutableListOf(),
     val problems: MutableList<AppProblem> = mutableListOf()
 )
@@ -264,6 +266,7 @@ object ReportRecorder {
         videoChunker?.stop()
         videoChunker = null
         recordProblems(CrashMonitor.all())
+        m.performance = AppPerformance.read(m.packageName)
         m.stuck = LoopGuard.stopped
         m.status = status
         m.finalOutput = finalOutput

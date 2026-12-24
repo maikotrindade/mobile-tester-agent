@@ -256,6 +256,7 @@ Returns the manifest of the latest run as JSON, or `404` when there is none. It 
 | `usage` | object | `llmCalls`, `inputTokens`, `outputTokens`, `totalTokens`, as reported by the provider |
 | `toolCalls` | object | Number of calls per tool, counted even when logs are off |
 | `appLog` | string or `null` | File with the last 5,000 lines the app wrote to logcat during the run, with secrets masked. Only when logs are on |
+| `performance` | object or `null` | `frames`, `jankyFrames`, `frameP90Ms`, `frameP95Ms` and `memoryMb` of the app, read at the end of the run. `null` when the app was no longer running. Compare runs on the same device only: an emulator draws much slower than a phone |
 
 `events` holds the tool calls and screenshots. Fetch a screenshot, a recording or the app log with `GET /report/file?path=<path from the manifest>`.
 

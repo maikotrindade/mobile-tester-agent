@@ -74,6 +74,7 @@ export interface ReportManifest {
   videoChunks: string[];
   /** File in the report folder with what the app logged. */
   appLog?: string | null;
+  performance?: { frames: number; jankyFrames: number; frameP90Ms: number; frameP95Ms: number; memoryMb?: number | null } | null;
   events: ReportEvent[];
   /** Missing in reports written by an older backend. */
   mode?: 'scenario' | 'explore';
