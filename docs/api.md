@@ -165,6 +165,7 @@ Returns the manifest of the latest run as JSON, or `404` when there is none. It 
 
 | Field | Values | Meaning |
 |---|---|---|
+| `runId` | string | Identifies the run in [`GET /runs`](#get-runs) |
 | `status` | `running`, `completed`, `failed`, `stopped` | What happened to the agent |
 | `outcome` | `PASSED` | The agent finished and reported every step as passed |
 | | `FAILED` | At least one step failed |
@@ -179,6 +180,25 @@ Returns the manifest of the latest run as JSON, or `404` when there is none. It 
 | `toolCalls` | object | Number of calls per tool, counted even when logs are off |
 
 `events` holds the tool calls and screenshots. Fetch a screenshot or recording with `GET /report/file?path=<path from the manifest>`.
+
+---
+
+## `GET /runs`
+
+Lists past runs, newest first. Each run is kept in its own folder under `$HOME_PATH/reports/runs/`. The 50 most recent are kept; starting a new run deletes the oldest beyond that, with its screenshots and video.
+
+| Query | Meaning |
+|---|---|
+| `scenario` | Only runs with exactly this goal |
+| `packageName` | Only runs of this app |
+| `limit` | At most this many runs |
+
+Each entry has `runId`, `startedAt`, `scenario`, `packageName`, `status`, `outcome`, `model`, `durationMs`, `totalTokens`, `toolCalls`, `stepsPassed` and `stepsTotal`.
+
+- `GET /runs/{runId}` returns the full manifest, in the same format as `GET /report`.
+- `GET /runs/{runId}/file?path=…` returns one of its screenshots or recordings.
+
+A run cut short because the backend died is closed as `failed` the next time the backend starts.
 
 ---
 

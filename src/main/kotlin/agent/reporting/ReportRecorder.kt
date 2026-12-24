@@ -8,8 +8,6 @@ import agent.tool.mobile.health.LoopGuard
 import agent.tool.mobile.test.utils.AdbUtils
 import io.github.cdimascio.dotenv.dotenv
 import kotlinx.serialization.Serializable
-import kotlinx.serialization.encodeToString
-import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import java.io.File
@@ -33,6 +31,7 @@ data class ReportEvent(
 
 @Serializable
 data class ReportManifest(
+    val runId: String = "",
     val startedAt: String,
     var endedAt: String? = null,
     val scenario: String,
@@ -62,12 +61,16 @@ object ReportRecorder {
     private val homePath: String = dotenv["HOME_PATH"]
         ?: error("HOME_PATH is not set")
 
-    private val json = Json { prettyPrint = true; encodeDefaults = true }
     private val tsFmt = DateTimeFormatter.ofPattern("HH:mm:ss.SSS").withZone(ZoneId.systemDefault())
     private val isoFmt = DateTimeFormatter.ISO_INSTANT
 
-    val rootDir: File get() = File("$homePath/reports/latest")
-    private val manifestFile get() = File(rootDir, "manifest.json")
+    val store = RunStore(File("$homePath/reports/runs")).apply { closeInterrupted() }
+
+    /** The run in progress, or else the last one, which may be from before a restart. */
+    val latestDir: File? get() = if (manifest != null) rootDir else store.latestDir()
+
+    @Volatile private lateinit var rootDir: File
+    private val manifestFile get() = File(rootDir, RunStore.MANIFEST)
     private val logFile get() = File(rootDir, "log.txt")
     private val screenshotsDir get() = File(rootDir, "screenshots")
     private val videoDir get() = File(rootDir, "video")
@@ -88,8 +91,8 @@ object ReportRecorder {
         persona: String? = null,
         options: RunOptions = RunOptions()
     ) {
-        if (rootDir.exists()) rootDir.deleteRecursively()
-        rootDir.mkdirs()
+        val now = Instant.now()
+        rootDir = store.create(now)
         if (config.screenshotsEnabled) screenshotsDir.mkdirs()
         if (config.recordingEnabled) videoDir.mkdirs()
 
@@ -98,7 +101,8 @@ object ReportRecorder {
         eventCounter = 0
         screenshotCounter = 0
         manifest = ReportManifest(
-            startedAt = isoFmt.format(Instant.now()),
+            runId = rootDir.name,
+            startedAt = isoFmt.format(now),
             scenario = scenario,
             packageName = packageName,
             steps = StepVerdicts.parse("", steps),
@@ -234,7 +238,7 @@ object ReportRecorder {
 
     private fun flush() {
         val m = manifest ?: return
-        manifestFile.writeText(json.encodeToString(m.redacted()))
+        manifestFile.writeText(RunStore.PRETTY.encodeToString(ReportManifest.serializer(), m.redacted()))
     }
 
     @Synchronized
