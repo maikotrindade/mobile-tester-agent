@@ -33,6 +33,8 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.supervisorScope
 import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.withTimeoutOrNull
+import kotlin.time.Duration.Companion.seconds
 import kotlin.time.ExperimentalTime
 
 class AgentBusyException : IllegalStateException("A test is already running")
@@ -100,9 +102,15 @@ object MobileTestAgent {
         val mode = if (exploring) "explore" else "scenario"
         ReportRecorder.startRun(goal, appPackage, steps, config, persona?.id, options, mode)
         AdbUtils.connectDevice()
-        val deviceSetup = persona?.let { personaDevice.apply(it, appPackage) }
         CrashMonitor.start(appPackage)
         LoopGuard.start()
+        options.setup.apply(appPackage)?.let { problem ->
+            LoopGuard.finish()
+            ReportRecorder.endRun("failed", error = "Setup: $problem")
+            executor.close()
+            return@supervisorScope ReportRecorder.redact("Agent failed: $problem")
+        }
+        val deviceSetup = persona?.let { personaDevice.apply(it, appPackage) }
 
         val llmParams = LLMParams(
             temperature = config.llmTemperature.takeIf { model.supportsTemperature },
@@ -205,7 +213,20 @@ object MobileTestAgent {
 
         val job = launch {
             try {
-                agent.run(testScenario)
+                val limit = options.timeoutSeconds
+                val finished = if (limit == null) {
+                    agent.run(testScenario)
+                    true
+                } else {
+                    withTimeoutOrNull(limit.seconds) {
+                        agent.run(testScenario)
+                        true
+                    }
+                }
+                if (finished == null) {
+                    ReportRecorder.endRun("failed", error = "Timed out after $limit s")
+                    resultDeferred.complete("Agent failed: timed out after $limit s")
+                }
             } catch (_: CancellationException) {
                 // Cancellation is surfaced via invokeOnCompletion below.
             } catch (t: Throwable) {

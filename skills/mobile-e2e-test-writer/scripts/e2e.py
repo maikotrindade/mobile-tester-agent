@@ -23,6 +23,7 @@ import xml.etree.ElementTree as ET
 from pathlib import Path
 
 BASE_URL = os.environ.get("MTA_URL", "http://localhost:8080")
+REQUEST_FIELDS = ("goal", "packageName", "steps", "assertions", "setup", "persona", "secrets")
 PASS, FAIL, UNPROVEN, INFRA = "PASS", "FAIL", "UNPROVEN", "INFRA"
 ACTIONS = {"tap", "tapByCoordinates", "inputText", "goBack", "swipeUp", "swipeDown",
            "scrollVertically", "scrollHorizontally", "launchAppByPackage", "startTestingScenario"}
@@ -137,14 +138,18 @@ def lint(s):
         v = s.get(key, [])
         if not isinstance(v, list) or not all(isinstance(x, str) and x.strip() for x in v):
             errors.append(f"'{key}' must be a list of non-empty strings")
+    # The backend checks what is inside these when the run starts.
+    for key, kind, name in (("assertions", list, "a list"), ("setup", dict, "an object")):
+        if key in s and not isinstance(s[key], kind):
+            errors.append(f"'{key}' must be {name}")
     if errors:
         return errors, warnings
     if len(steps) > 10:
         warnings.append(f"{len(steps)} steps: long runs hit history compression; split the scenario")
     if not ASSERT_RE.search(steps[-1]):
         warnings.append("last step asserts nothing; end on an observable outcome")
-    if not s.get("expect"):
-        warnings.append("no 'expect': the verdict rests on the LLM alone")
+    if not s.get("expect") and not s.get("assertions"):
+        warnings.append("no 'expect' or 'assertions': the verdict rests on the LLM alone")
     if re.search(r"\b(open|launch|start) the app\b", steps[0], re.I):
         warnings.append("step 1 opens the app; the backend already launches it")
     return errors, warnings
@@ -212,6 +217,8 @@ def judge(scenario, http_status, body, manifest, nodes, screen_problem):
                      for t in scenario.get("expect", []) if not on_screen(nodes, t)]
         failures += [f"must be gone from the final screen but present: '{t}'"
                      for t in scenario.get("expectAbsent", []) if on_screen(nodes, t)]
+    checked = (manifest or {}).get("assertions", [])
+    failures += [f"assertion {a['id']} failed: {a['detail']}" for a in checked if not a["passed"]]
     if failures:
         return FAIL, failures, steps
 
@@ -235,13 +242,15 @@ def judge(scenario, http_status, body, manifest, nodes, screen_problem):
         doubts += [f"step {i} asks to verify '{label}', which was never seen"
                    for i, step in enumerate(scenario["steps"], 1) for label in labels_to_see(step)
                    if label.lower() not in seen and not on_screen(nodes or [], label)]
+    if len(checked) != len(scenario.get("assertions", [])):
+        doubts.append("the backend did not check the assertions; it may be too old for them")
     if nodes is None and (scenario.get("expect") or scenario.get("expectAbsent")):
         doubts.append(f"'expect' could not be checked: {screen_problem}")
     return (UNPROVEN, doubts, steps) if doubts else (PASS, [], steps)
 
 
 def run_once(scenario, out, timeout):
-    payload = {k: scenario[k] for k in ("goal", "packageName", "steps")}
+    payload = {k: scenario[k] for k in REQUEST_FIELDS if k in scenario}
     began = datetime.datetime.now()
     try:
         status, raw = http("POST", "/run-test", payload, timeout)
@@ -263,7 +272,7 @@ def run_once(scenario, out, timeout):
     (out / "response.txt").write_text(body, encoding="utf-8")
     if manifest:
         (out / "manifest.json").write_text(json.dumps(manifest, indent=2, ensure_ascii=False), encoding="utf-8")
-        if verdict != PASS:  # the backend wipes its report on the next run
+        if verdict != PASS:  # the backend only keeps recent runs
             for e in manifest["events"]:
                 rel = e.get("screenshotPath")
                 if rel:
