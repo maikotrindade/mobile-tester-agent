@@ -42,6 +42,19 @@ const manifest = {
   ],
 };
 
+const catalog = {
+  providers: [
+    { id: 'anthropic', name: 'Anthropic', keyEnv: 'CLAUDE_API_KEY', keySource: null, models: [
+      { id: 'anthropic:claude-opus-5-6', name: 'claude-opus-5-6', supportsTemperature: false, supportsCompression: false },
+      { id: 'anthropic:claude-opus-4-7', name: 'claude-opus-4-7', supportsTemperature: false, supportsCompression: true },
+    ] },
+    { id: 'ollama', name: 'Ollama (local)', keyEnv: null, keySource: null, models: [
+      { id: 'ollama:qwen3:0.6b', name: 'qwen3:0.6b', supportsTemperature: true, supportsCompression: true },
+    ] },
+  ],
+  aliases: { Opus47: 'anthropic:claude-opus-4-7' },
+};
+
 async function show(route: string) {
   await act(async () => {
     render(
@@ -67,6 +80,7 @@ beforeEach(() => {
   window.scrollTo = vi.fn();
   vi.restoreAllMocks();
   vi.spyOn(axios, 'get').mockResolvedValue({ data: manifest });
+  vi.spyOn(globalThis, 'fetch').mockImplementation(async () => Response.json(catalog));
 });
 
 describe.each(['en', 'fr'])('accessibility (%s)', (language) => {
@@ -152,6 +166,55 @@ describe('settings', () => {
     const model = screen.getByRole('combobox', { name: 'Model' });
     expect(model).toHaveFocus();
     expect(model).toBeInvalid();
+    expect(await violations()).toEqual([]);
+  });
+
+  const sent = (path: string) => vi.mocked(fetch).mock.calls
+    .filter(([url]) => url === path).map(([, init]) => JSON.parse(String(init?.body)));
+  const save = () => act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Save settings' })); });
+
+  it('sends the key once and keeps it out of the browser', async () => {
+    await show('/settings');
+    fireEvent.change(screen.getByRole('combobox', { name: 'Model' }), { target: { value: 'anthropic:claude-opus-5-6' } });
+    expect(screen.getByRole('slider', { name: 'Temperature' })).toBeDisabled();
+    expect(screen.queryByRole('spinbutton', { name: /Compress above/ })).toBeNull();
+    const key = screen.getByLabelText('Anthropic API key');
+    fireEvent.change(key, { target: { value: 'secret-value' } });
+    expect(await violations()).toEqual([]);
+    await save();
+
+    expect(sent('/api/api-keys')).toEqual([{ provider: 'anthropic', apiKey: 'secret-value' }]);
+    expect(sent('/api/config')).toMatchObject([{ executorInfoId: 'anthropic:claude-opus-5-6', maxOutputTokens: null, llmMaxAttempts: 3 }]);
+    expect(JSON.stringify(sent('/api/config'))).not.toContain('secret-value');
+    expect(JSON.stringify({ ...localStorage })).not.toContain('secret-value');
+    expect(key).toHaveValue('');
+  });
+
+  it('selects the current model for an id saved by an older version', async () => {
+    localStorage.setItem('executorInfoId', 'Opus47');
+    localStorage.setItem('llmTemperature', '10');
+    await show('/settings');
+    expect(screen.getByRole('combobox', { name: 'Model' })).toHaveValue('anthropic:claude-opus-4-7');
+    await save();
+    expect(sent('/api/config')).toMatchObject([{ executorInfoId: 'anthropic:claude-opus-4-7', llmTemperature: 1 }]);
+  });
+
+  it('accepts a model that is not in the list', async () => {
+    await show('/settings');
+    fireEvent.change(screen.getByRole('combobox', { name: 'Model' }), { target: { value: 'custom' } });
+    fireEvent.change(screen.getByRole('textbox', { name: 'Model ID' }), { target: { value: 'ollama:new:1b' } });
+    expect(await violations()).toEqual([]);
+    await save();
+    expect(sent('/api/config')).toMatchObject([{ executorInfoId: 'ollama:new:1b' }]);
+  });
+
+  it('explains a missing backend and keeps the saved model', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    vi.mocked(fetch).mockRejectedValue(new TypeError('offline'));
+    localStorage.setItem('executorInfoId', 'ollama:qwen3:0.6b');
+    await show('/settings');
+    expect(screen.getByRole('alert')).toHaveTextContent(/could not be loaded/);
+    expect(screen.getByRole('combobox', { name: 'Model' })).toHaveValue('ollama:qwen3:0.6b');
     expect(await violations()).toEqual([]);
   });
 });

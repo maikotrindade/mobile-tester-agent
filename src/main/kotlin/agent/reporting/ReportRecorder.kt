@@ -2,6 +2,9 @@ package agent.reporting
 
 import agent.model.MobileTesterConfig
 import agent.model.RunOptions
+import agent.tool.mobile.health.AppProblem
+import agent.tool.mobile.health.CrashMonitor
+import agent.tool.mobile.health.LoopGuard
 import agent.tool.mobile.test.utils.AdbUtils
 import io.github.cdimascio.dotenv.dotenv
 import kotlinx.serialization.Serializable
@@ -19,7 +22,7 @@ import java.time.format.DateTimeFormatter
 data class ReportEvent(
     val index: Int,
     val timestamp: String,
-    val type: String, // "tool" | "screenshot" | "log"
+    val type: String, // "tool" | "screenshot" | "log" | "crash"
     val toolName: String? = null,
     val args: String? = null,
     val result: String? = null,
@@ -42,12 +45,16 @@ data class ReportManifest(
     var steps: List<StepVerdict> = emptyList(),
     var finalOutput: String? = null,
     var error: String? = null,
+    val persona: String? = null,
+    /** The run was cut short because its actions kept showing the same screens. */
+    var stuck: Boolean = false,
     var model: String? = null,
     var durationMs: Long? = null,
     var usage: TokenUsage = TokenUsage(),
     var toolCalls: Map<String, Int> = emptyMap(),
     val videoChunks: MutableList<String> = mutableListOf(),
-    val events: MutableList<ReportEvent> = mutableListOf()
+    val events: MutableList<ReportEvent> = mutableListOf(),
+    val problems: MutableList<AppProblem> = mutableListOf()
 )
 
 object ReportRecorder {
@@ -73,7 +80,14 @@ object ReportRecorder {
     @Volatile private var videoChunker: VideoChunker? = null
 
     @Synchronized
-    fun startRun(scenario: String, packageName: String, steps: List<String>, config: MobileTesterConfig, options: RunOptions) {
+    fun startRun(
+        scenario: String,
+        packageName: String,
+        steps: List<String>,
+        config: MobileTesterConfig,
+        persona: String? = null,
+        options: RunOptions = RunOptions()
+    ) {
         if (rootDir.exists()) rootDir.deleteRecursively()
         rootDir.mkdirs()
         if (config.screenshotsEnabled) screenshotsDir.mkdirs()
@@ -88,6 +102,7 @@ object ReportRecorder {
             scenario = scenario,
             packageName = packageName,
             steps = StepVerdicts.parse("", steps),
+            persona = persona,
             logsEnabled = config.logsEnabled,
             screenshotsEnabled = config.screenshotsEnabled,
             recordingEnabled = config.recordingEnabled
@@ -114,6 +129,29 @@ object ReportRecorder {
         trace.usage = trace.usage.plus(inputTokens, outputTokens, totalTokens)
         m.model = model
         m.usage = trace.usage
+        flush()
+    }
+
+    /** Crashes and ANRs are kept even when logs are off: they are results, not logs. */
+    @Synchronized
+    fun recordProblems(problems: List<AppProblem>) {
+        val m = manifest ?: return
+        val fresh = problems.filter { it !in m.problems }
+        if (fresh.isEmpty()) return
+        val now = Instant.now()
+        fresh.forEach { problem ->
+            m.problems.add(problem)
+            m.events.add(
+                ReportEvent(
+                    index = ++eventCounter,
+                    timestamp = isoFmt.format(now),
+                    type = "crash",
+                    resultPrefix = "ERROR",
+                    message = "${problem.kind}: ${problem.detail}"
+                )
+            )
+            if (m.logsEnabled) logFile.appendText("[${tsFmt.format(now)}] App problem — ${problem.kind}: ${redactor.redact(problem.detail)}\n")
+        }
         flush()
     }
 
@@ -178,6 +216,8 @@ object ReportRecorder {
         if (m.endedAt != null) return
         videoChunker?.stop()
         videoChunker = null
+        recordProblems(CrashMonitor.all())
+        m.stuck = LoopGuard.stopped
         m.status = status
         m.finalOutput = finalOutput
         m.error = error
@@ -208,6 +248,8 @@ object ReportRecorder {
         scenario = redactor.redact(scenario),
         steps = steps.map { it.copy(text = redactor.redact(it.text), reason = redactor.redact(it.reason)) },
         finalOutput = finalOutput?.let(redactor::redact),
-        error = error?.let(redactor::redact)
+        error = error?.let(redactor::redact),
+        problems = problems.map { it.copy(detail = redactor.redact(it.detail)) }.toMutableList(),
+        events = events.map { event -> event.copy(message = event.message?.let(redactor::redact)) }.toMutableList()
     )
 }

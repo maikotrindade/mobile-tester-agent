@@ -11,7 +11,7 @@ The dashboard is a single-page React app under [web/](../web/) that lets users a
 | Bundler / dev server | Vite 8 |
 | UI library | React 19 + react-dom |
 | Routing | react-router-dom 7 (`BrowserRouter`) |
-| HTTP | axios 1.23 (for `/run-test`); native `fetch` (for `/config`) |
+| HTTP | axios 1.23 (for `/run-test`); native `fetch` (for `/models`, `/api-keys` and `/config`) |
 | Persistence (scenarios) | Firebase 13 — Firestore |
 | Fonts | Atkinson Hyperlegible Next + Mono, self-hosted through Fontsource |
 | i18n | Custom lightweight context (English / French) |
@@ -91,27 +91,26 @@ While a run is active the Run button becomes **Stop test**, which calls `POST /a
 | Setting | Default | Sent to backend? |
 |---|---|---|
 | `executorInfoId` | — (must select) | ✅ |
-| `llmTemperature` | `0.2` | ✅ |
+| `llmTemperature` | `0.2` (0 to 1) | ✅ |
+| `maxOutputTokens` | empty (model default) | ✅ |
 | `maxAgentIterations` | `50` | ✅ |
+| `llmMaxAttempts` | `3` | ✅ |
+| `parallelToolCalls` | `false` | ✅ |
+| `compressHistory` | `true` | ✅ |
+| `compressionThreshold` | `8000` | ✅ |
 | `logsEnabled` | `true` | ✅ |
 | `screenshotsEnabled` | `true` | ✅ |
 | `recordingEnabled` | `false` | ✅ |
 | `apiBaseUrl` | `http://localhost:8080` | (frontend only) |
 | `packageName` | — (must be entered by the user) | (frontend only, used by Home when running tests) |
 
-Model dropdown options (values are sent verbatim to the backend, which matches them case-sensitively):
+### Models
 
-```
-Opus47           → Claude Opus 4.7
-DeepSeekV4Flash  → DeepSeek V4 Flash
-Gemini3Pro       → Gemini 3 Pro
-GPT52Pro         → GPT-5.2 Pro
-QWEN36B          → QWEN 3 6B
-Llama4           → Llama 4
-Grok8BExecutor   → Grok 8B
-```
+[useModels.ts](../web/src/pages/settings/useModels.ts) loads the list from `GET /api/models`, so there is no model list in the frontend. **Other model…** takes any `provider:model`. The page turns off the temperature and hides the compression threshold for models that do not support them. Ids saved by older versions are mapped to the current ones.
 
-To add or remove a model, edit `MODELS` in [Settings.tsx](../web/src/pages/settings/Settings.tsx) and the matching `when`-branch in [MobileTesterConfigAPI.kt](../src/main/kotlin/server/model/MobileTesterConfigAPI.kt).
+### API key
+
+The key field belongs to the selected model's provider and says whether a key is already set, and where. Its value is posted to `/api/api-keys` before the settings and then cleared. It is never written to `localStorage`.
 
 `handleSave` validates the form and moves focus to the first invalid field. It then writes everything to `localStorage`, POSTs to `/api/config`, and says whether the backend accepted it.
 

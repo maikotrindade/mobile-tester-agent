@@ -1,6 +1,10 @@
 package server
 
+import agent.AgentBusyException
 import agent.MobileTestAgent
+import agent.executor.ApiKeys
+import agent.executor.ModelProvider
+import agent.persona.Personas
 import agent.reporting.Redactor
 import agent.reporting.ReportRecorder
 import io.ktor.http.*
@@ -9,7 +13,9 @@ import io.ktor.server.request.*
 import io.ktor.server.response.*
 import io.ktor.server.routing.*
 import server.model.AgentRequest
+import server.model.ApiKeyRequest
 import server.model.MobileTesterConfigAPI
+import server.model.modelsResponse
 import server.model.toMobileConfig
 import server.model.toRunOptions
 import java.io.File
@@ -31,11 +37,14 @@ fun Application.configureRouting() {
                 if (stepsAsStrings.isEmpty()) {
                     return@post call.respondText("Missing steps", status = HttpStatusCode.BadRequest)
                 }
+                val persona = request.persona?.let {
+                    Personas.find(it)
+                        ?: return@post call.respondText("Unknown persona: $it", status = HttpStatusCode.BadRequest)
+                }
 
                 val cfg = MobileTestAgent.currentConfig
-                val llmName = (cfg.executorInfo::class.simpleName ?: "Unknown").removeSuffix("Executor")
                 val toggles = buildList {
-                    add("LLM: $llmName")
+                    add("LLM: ${cfg.model.id}")
                     if (cfg.logsEnabled) add("Logs enabled")
                     if (cfg.screenshotsEnabled) add("Screenshots enabled")
                     if (cfg.recordingEnabled) add("Recording enabled")
@@ -50,8 +59,10 @@ fun Application.configureRouting() {
                             "\n * Steps: ${stepsAsStrings.map(redactor::redact)}" +
                             "\n######\n"
                 )
-                val result = MobileTestAgent.runAgent(goal, packageName, stepsAsStrings, options)
+                val result = MobileTestAgent.runAgent(goal, packageName, stepsAsStrings, persona, options)
                 call.respond(result)
+            } catch (e: AgentBusyException) {
+                call.respondText(e.message.orEmpty(), status = HttpStatusCode.Conflict)
             } catch (e: Exception) {
                 e.printStackTrace()
                 call.respondText(
@@ -59,6 +70,10 @@ fun Application.configureRouting() {
                     status = HttpStatusCode.InternalServerError
                 )
             }
+        }
+
+        get("/personas") {
+            call.respond(Personas.all)
         }
 
         post("/stop-test") {
@@ -102,10 +117,30 @@ fun Application.configureRouting() {
             call.respondBytes(target.readBytes(), contentType)
         }
 
+        get("/models") {
+            call.respond(modelsResponse())
+        }
+
+        post("/api-keys") {
+            // Error messages stay generic here: a parsing error can quote the request body.
+            val request = runCatching { call.receive<ApiKeyRequest>() }.getOrNull()
+                ?: return@post call.respondText("Expected provider and apiKey", status = HttpStatusCode.BadRequest)
+            val provider = ModelProvider.entries.find { it.id == request.provider }
+                ?: return@post call.respondText("Unknown provider: ${request.provider}", status = HttpStatusCode.BadRequest)
+            try {
+                ApiKeys.set(provider, request.apiKey)
+                call.respondText("API key saved until the backend restarts")
+            } catch (e: IllegalArgumentException) {
+                call.respondText(e.message.orEmpty(), status = HttpStatusCode.BadRequest)
+            }
+        }
+
         post("/config") {
             try {
                 val configApi = call.receive<MobileTesterConfigAPI>()
-                MobileTestAgent.updateConfiguration(configApi.toMobileConfig())
+                val config = configApi.toMobileConfig()
+                ApiKeys.require(config.model.provider)
+                MobileTestAgent.updateConfiguration(config)
                 println("Configuration updated: $configApi")
                 call.respond(HttpStatusCode.OK, "Configuration updated successfully")
             } catch (e: Exception) {

@@ -62,6 +62,6 @@ The app is force-stopped before each run, but its data stays. In order of prefer
 
 ## LLM settings
 
-`e2e.py run --executor <id>` switches the backend's model until it restarts. Ids are case-sensitive: `DeepSeekV4Flash` (backend default), `Gemini3Pro`, `Opus47`, `GPT52Pro`, `QWEN36B`, `Llama4`, `Grok8BExecutor`. Each needs its key in the backend's `.env`; the last three use a local Ollama.
+`e2e.py run --executor <id>` switches the backend's model until it restarts. Ids are case-sensitive and look like `provider:model`, such as `deepseek:deepseek-v4-flash` (backend default) or `anthropic:claude-opus-5-6`. `GET /models` lists them. Each provider needs its key in the backend's `.env` or in Settings, except `ollama`, which runs locally.
 
 `POST /config` replaces the **whole** configuration. A partial body silently resets the rest, including the model, to API defaults. `--executor` sends every field.

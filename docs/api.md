@@ -20,6 +20,7 @@ Runs a single test scenario on the connected device. **Synchronous** — the res
 | `packageName` | string | yes | Platform-native app identifier — Android package id, iOS bundle id, or the bundle/package of a React Native app (e.g. `com.example.myapp`). Supplied by the caller; the backend has no hardcoded default and rejects the request with `400` if it is blank. |
 | `steps` | string[] | yes | Ordered list of natural-language steps the agent will execute |
 | `secrets` | string[] | no | Values to mask in the report, the logs and the response, such as a test password |
+| `persona` | string | no | Id of a [persona](#get-personas). The phone is set up for it during the run, then put back |
 
 Text typed into a password-like field, `password: value` pairs, `Authorization` values and URL queries are masked even when they are not listed. **Screenshots and recordings are not masked.**
 
@@ -64,7 +65,23 @@ The format is enforced by the system prompt — see [ai-agent.md](ai-agent.md#sy
 | `400 Bad Request` | `goal` blank | `Missing goal` |
 | `400 Bad Request` | `packageName` blank | `Missing packageName` |
 | `400 Bad Request` | `steps` empty | `Missing steps` |
+| `400 Bad Request` | `persona` is not a known id | `Unknown persona: <id>` |
+| `409 Conflict` | Another run is in progress | `A test is already running` |
 | `500 Internal Server Error` | Agent throws | `Error: <ExceptionClass>: <message>` |
+
+---
+
+## `GET /personas`
+
+Lists the personas a run can use. Each one has an `id`, a `name`, a `profile`, a `goal`, and phone settings: `fontScale`, `darkTheme`, `highContrast` and `locale`. They are defined in [Persona.kt](../src/main/kotlin/agent/persona/Persona.kt).
+
+With a persona, the run:
+
+1. Reads the phone's current settings, then changes font size, theme, high contrast text and the language of the app under test. The per-app language needs Android 13 or later, and an app that ships that language.
+2. Tells the agent who the persona is, what the phone accepted and what it did not.
+3. Puts every setting back when the run ends, fails or is stopped, and when the server shuts down.
+
+A setting whose current value cannot be read is left alone. If the server is killed outright (`kill -9`, power loss) during a run, the settings stay changed: put them back in the phone's settings.
 
 ---
 
@@ -88,6 +105,55 @@ curl -X POST http://localhost:8080/stop-test
 | `409 Conflict` | No test is currently running | `No test is running` |
 
 The dashboard's **Run Test** button toggles to **Stop Test** while a run is in progress and calls this endpoint when clicked.
+
+---
+
+## `GET /models`
+
+Lists the models that can drive the agent, by provider.
+
+```json
+{
+  "providers": [
+    {
+      "id": "anthropic",
+      "name": "Anthropic",
+      "keyEnv": "CLAUDE_API_KEY",
+      "keySource": "env",
+      "models": [
+        {
+          "id": "anthropic:claude-opus-5-6",
+          "name": "claude-opus-5-6",
+          "supportsTemperature": false,
+          "supportsCompression": false
+        }
+      ]
+    }
+  ],
+  "aliases": { "Opus47": "anthropic:claude-opus-4-7" }
+}
+```
+
+`keySource` is `settings` (sent to `/api-keys`), `env` (from `.env`) or `null` (no key). The key itself is never returned.
+
+---
+
+## `POST /api-keys`
+
+Sets a provider's API key. It is kept in memory until the backend restarts, and wins over `.env`.
+
+```bash
+curl -X POST http://localhost:8080/api-keys \
+  -H "Content-Type: application/json" \
+  -d '{"provider": "openai", "apiKey": "<your key>"}'
+```
+
+| Status | When | Body |
+|---|---|---|
+| `200 OK` | Key stored. It is not checked with the provider | `API key saved until the backend restarts` |
+| `400 Bad Request` | Unreadable body, unknown provider, empty key, or a provider that needs no key | The reason, without the key |
+
+> The API has no authentication and the server listens on every network interface. Send keys over `localhost` only, and use `.env` on a shared network.
 
 ---
 
@@ -120,28 +186,26 @@ Returns the manifest of the latest run as JSON, or `404` when there is none. It 
 
 Updates the agent's runtime configuration. Survives until the JVM restarts.
 
+Each call replaces the **whole** configuration: a field left out goes back to its default.
+
 ### Request body
 
 | Field | Type | Default | Description |
 |---|---|---|---|
-| `executorInfoId` | string | `"Gemini3Pro"` | Case-sensitive. One of: `Opus47`, `DeepSeekV4Flash`, `Gemini3Pro`, `GPT52Pro`, `QWEN36B`, `Llama4`, `Grok8BExecutor` |
-| `llmTemperature` | double | `0.0` | Forwarded to `LLMParams.temperature`. `0` = deterministic |
-| `maxAgentIterations` | int | `50` | Hard cap on agent reasoning steps before it gives up |
+| `executorInfoId` | string | `"Gemini3Pro"` | `provider:model`, case-sensitive, such as `anthropic:claude-opus-5-6`. See [`GET /models`](#get-models) |
+| `llmTemperature` | double | `0.0` | From 0 to 2. Not sent to models that reject it |
+| `maxOutputTokens` | int or null | `null` | At least 256. `null` uses the default: 16000 for Anthropic, the client's own default elsewhere |
+| `maxAgentIterations` | int | `50` | From 1 to 200. Hard cap on agent steps before it gives up |
+| `llmMaxAttempts` | int | `3` | From 1 to 10. Tries per model request when the provider is busy or fails |
+| `parallelToolCalls` | boolean | `false` | Run tool calls from one reply at the same time. Off keeps them in order, so a tap and a screen read cannot race |
+| `compressHistory` | boolean | `true` | Summarize earlier turns in long runs. Ignored for models that reject it |
+| `compressionThreshold` | int | `8000` | At least 2000. Token usage that triggers compression |
+| `logsEnabled` | boolean | `true` | Record tool calls in the report |
+| `screenshotsEnabled` | boolean | `true` | Take a screenshot after each tool call |
+| `recordingEnabled` | boolean | `false` | Record the screen |
 | `logTokensConsumption` | boolean | `false` | Currently a config flag only — wire-up TBD |
 
-Defined in [server/model/MobileTesterConfigAPI.kt](../src/main/kotlin/server/model/MobileTesterConfigAPI.kt). The `toMobileConfig()` extension function maps `executorInfoId` strings to concrete `ExecutorInfo` instances:
-
-```kotlin
-"Opus47"          -> Opus47Executor()
-"DeepSeekV4Flash" -> DeepSeekV4FlashExecutor()
-"Gemini3Pro"      -> Gemini3ProExecutor()
-"QWEN36B"         -> QWEN36BExecutor()
-"Llama4"          -> Llama4Executor()
-"GPT52Pro"        -> GPT52ProExecutor()
-"Grok8BExecutor"  -> Grok8BExecutor()
-```
-
-An unknown id triggers `400 Bad Request` with `Invalid configuration: Unknown executorInfoId: <id>`.
+Defined in [server/model/MobileTesterConfigAPI.kt](../src/main/kotlin/server/model/MobileTesterConfigAPI.kt). A model that is not in the list is accepted as long as its provider is known, so a typo only fails when a test runs. These older ids still work: `Opus47`, `DeepSeekV4Flash`, `Gemini3Pro`, `GPT52Pro`, `QWEN36B`, `Llama4`, `Grok8BExecutor`.
 
 ### Example
 
@@ -149,8 +213,7 @@ An unknown id triggers `400 Bad Request` with `Invalid configuration: Unknown ex
 curl -X POST http://localhost:8080/config \
   -H "Content-Type: application/json" \
   -d '{
-    "executorInfoId": "Opus47",
-    "llmTemperature": 0.0,
+    "executorInfoId": "anthropic:claude-opus-5-6",
     "maxAgentIterations": 80,
     "logTokensConsumption": true
   }'
@@ -164,7 +227,7 @@ curl -X POST http://localhost:8080/config \
 
 | Status | When | Body |
 |---|---|---|
-| `400 Bad Request` | Deserialization failure or unknown executor | `Invalid configuration: <reason>` |
+| `400 Bad Request` | Unreadable body, unknown provider, value out of range, or no API key for the provider | `Invalid configuration: <reason>` |
 
 ---
 

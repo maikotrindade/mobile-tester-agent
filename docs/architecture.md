@@ -14,7 +14,7 @@ flowchart TB
         FE[React/Vite Dashboard<br/>web/]
     end
     subgraph JVM[JVM process — Ktor server :8080]
-        ROUTING[server.Routing<br/>POST /run-test, /stop-test, /config]
+        ROUTING[server.Routing<br/>POST /run-test, /stop-test, /config, /api-keys<br/>GET /models]
         AGENT[agent.MobileTestAgent<br/>Koog AIAgent singleton]
         STRAT[agent.strategy.TestingStrategy<br/>Koog graph]
         TOOLS[agent.tool.mobile.test.MobileTestTools<br/>+ ReportingTools<br/>platform-aware]
@@ -70,7 +70,7 @@ sequenceDiagram
         Strat->>LLM: nodeCallLLM (request next action)
         alt LLM returns tool calls
             LLM-->>Strat: tool_calls[]
-            Strat->>Tools: nodeExecuteToolMultiple (parallel)
+            Strat->>Tools: nodeExecuteToolMultiple
             Tools->>Target: platform-specific UI interaction
             Target-->>Tools: stdout / OK | NOT_FOUND | …
             Tools-->>Strat: ReceivedToolResult[]
@@ -89,7 +89,7 @@ sequenceDiagram
 
 The two important loops live in the strategy:
 1. **LLM → tools → LLM** until the model emits a plain assistant message.
-2. **History compression** kicks in if `prompt.latestTokenUsage > MAX_TOKENS_THRESHOLD` (8000) — see [TestingStrategy.kt:11](../src/main/kotlin/agent/strategy/TestingStrategy.kt).
+2. **History compression** kicks in if `prompt.latestTokenUsage` passes the configured threshold (8000 by default) — see [TestingStrategy.kt](../src/main/kotlin/agent/strategy/TestingStrategy.kt).
 
 Per-step inside the agent's *behavior*, the system prompt mandates an **act → verify → recover** cycle: the LLM is told never to assume an action worked from the tool's return string alone, and to call `verifyElementVisible` (or `verifyElementNotVisible`) before moving on. See [ai-agent.md](ai-agent.md) for the full prompt.
 
@@ -105,23 +105,18 @@ src/main/kotlin/
 │   ├── Application.kt           # Ktor entry point (EngineMain)
 │   ├── HTTP.kt                  # ContentNegotiation (kotlinx.serialization JSON)
 │   ├── Monitoring.kt            # CallLogging
-│   ├── Routing.kt               # POST /run-test, POST /stop-test, POST /config
+│   ├── Routing.kt               # /run-test, /stop-test, /config, /api-keys, /models, /report
 │   └── model/
 │       ├── AgentRequest.kt          # {goal, packageName, steps[]}
+│       ├── ModelsAPI.kt             # model list + API key DTOs
 │       └── MobileTesterConfigAPI.kt # external config DTO + toMobileConfig() mapper
 └── agent/
     ├── MobileTestAgent.kt       # singleton: builds & runs the Koog AIAgent
     ├── strategy/
     │   └── TestingStrategy.kt   # Koog strategy graph (LLM ↔ tools ↔ compress)
     ├── executor/
-    │   ├── ExecutorInfo.kt               # interface { executor, llmModel }
-    │   ├── anthropic/Opus47Executor.kt           # Claude Opus 4.7
-    │   ├── deepSeek/DeepSeekV4FlashExecutor.kt   # DeepSeek V4 Flash (default)
-    │   ├── google/Gemini3ProExecutor.kt          # Google Gemini 3.1 Pro Preview
-    │   ├── openRouter/GPT52ProExecutor.kt        # OpenRouter GPT-5.2 Pro
-    │   ├── ollama/QWEN36BExecutor.kt             # Local Ollama, Qwen 3 0.6B
-    │   ├── ollama/Llama4Executor.kt              # Local Ollama (Groq Llama 3 tool-use 8B)
-    │   └── ollama/Grok8BExecutor.kt              # Local Ollama (Groq Llama 3 tool-use 8B)
+    │   ├── ModelCatalog.kt      # providers, models and their Koog clients
+    │   └── ApiKeys.kt           # keys from Settings (memory) or .env
     ├── model/
     │   ├── MobileTesterConfig.kt   # internal runtime config
     │   └── TestScenarioReport.kt   # report shape (goal, steps, dates)

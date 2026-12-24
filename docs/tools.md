@@ -120,6 +120,25 @@ Confirms a screen transition: the element you expected to leave is gone. Returns
 
 ---
 
+## 2b. `AppHealthTools` — crashes, ANRs and accessibility
+
+Defined in [agent/tool/mobile/health/](../src/main/kotlin/agent/tool/mobile/health/).
+
+#### `checkAppHealth(): String`
+Returns `OK: no crash logged` or `ERROR: <n> problem(s): ...`. The agent calls it when the app disappears.
+
+The report does not depend on that call. `CrashMonitor` reads logcat after every tool call and once more when the run ends, looking for JVM crashes, native crashes and ANRs of the app under test. It reads from the start time of the run and never clears the device log. What it finds goes to `problems` in the report manifest, and to a `crash` event in the timeline, even when logs are disabled.
+
+#### `auditAccessibility(): String`
+Measures two barriers on the current screen from the UI tree, with no opinion of the model:
+
+* **No accessible name**: a control with no text or content description, itself or inside, so TalkBack has nothing to read.
+* **Small touch target**: under 48 dp on its short side. Controls cut by the edge of the screen or of a scrolling list are skipped, because the rest may be out of sight.
+
+It does not check contrast, reading order or focus. Passing it does not make a screen accessible.
+
+---
+
 ## 3. `ReportingTools` — screenshots & recording
 
 Defined in [agent/tool/mobile/test/ReportingTools.kt](../src/main/kotlin/agent/tool/mobile/test/ReportingTools.kt). All three methods delegate to [MediaUtils](../src/main/kotlin/agent/tool/mobile/test/utils/MediaUtils.kt).
