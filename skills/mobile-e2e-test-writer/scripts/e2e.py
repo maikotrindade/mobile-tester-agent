@@ -147,9 +147,6 @@ def lint(s):
         warnings.append("no 'expect': the verdict rests on the LLM alone")
     if re.search(r"\b(open|launch|start) the app\b", steps[0], re.I):
         warnings.append("step 1 opens the app; the backend already launches it")
-    for i, step in enumerate(steps, 1):
-        if re.search(r"\bError\b", step):
-            warnings.append(f"step {i} mentions 'Error': the agent cannot read screens containing that word")
     return errors, warnings
 
 
@@ -166,7 +163,7 @@ def is_observation(event):
     if name == "perceiveScreen":
         return result.startswith("OK")
     if name == "findUiElementsByText":
-        return result not in ("", "[]")
+        return result.startswith("OK")
     return False
 
 
