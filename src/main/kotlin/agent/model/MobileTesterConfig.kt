@@ -9,7 +9,7 @@ data class MobileTesterConfig(
     var maxAgentIterations: Int = 80,
     var maxOutputTokens: Int? = null,
     var llmMaxAttempts: Int = 3,
-    var parallelToolCalls: Boolean = true,
+    var parallelToolCalls: Boolean = false,
     var compressHistory: Boolean = true,
     var compressionThreshold: Int = DEFAULT_COMPRESSION_THRESHOLD,
     var logTokensConsumption: Boolean = true,
