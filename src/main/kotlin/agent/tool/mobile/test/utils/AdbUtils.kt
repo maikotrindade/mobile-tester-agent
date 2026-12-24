@@ -1,5 +1,7 @@
 package agent.tool.mobile.test.utils
 
+import agent.tool.mobile.health.LoopGuard
+
 object AdbUtils {
     /** Serial of the device targeted for this test session. Set by connectDevice(). */
     var targetSerial: String? = null
@@ -9,6 +11,10 @@ object AdbUtils {
      * This ensures commands go to the right device when multiple are attached.
      */
     fun runAdb(vararg args: String): String {
+        // Taps, swipes, text and keys all go through `input`: the one place to stop a looping agent.
+        if (args.getOrNull(0) == "shell" && args.getOrNull(1)?.substringBefore(' ') == "input") {
+            LoopGuard.refuse()?.let { return it }
+        }
         return try {
             val cmd = buildList {
                 add("adb")

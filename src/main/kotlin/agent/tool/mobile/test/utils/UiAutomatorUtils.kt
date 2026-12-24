@@ -1,5 +1,6 @@
 package agent.tool.mobile.test.utils
 
+import agent.tool.mobile.health.LoopGuard
 import org.w3c.dom.Element
 import org.w3c.dom.Node
 import java.io.ByteArrayInputStream
@@ -30,6 +31,7 @@ object UiAutomatorUtils {
         val xml = AdbUtils.runAdb("shell", "cat", xmlPath)
         if (xml.isBlank() || xml.contains("Error") || xml.startsWith("Failed"))
             return "ERROR: Failed to read UI hierarchy XML."
+        LoopGuard.onScreen(xml)
         return xml
     }
 
