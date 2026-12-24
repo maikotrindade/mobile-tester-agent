@@ -1,12 +1,12 @@
 # Mobile Tester Agent
 
-[![Kotlin](https://img.shields.io/badge/Kotlin-2.3.0-7F52FF?logo=kotlin&logoColor=white)](https://kotlinlang.org)
+[![Kotlin](https://img.shields.io/badge/Kotlin-2.5.0-7F52FF?logo=kotlin&logoColor=white)](https://kotlinlang.org)
 [![JDK](https://img.shields.io/badge/JDK-21-007396?logo=openjdk&logoColor=white)](https://adoptium.net)
-[![Ktor](https://img.shields.io/badge/Ktor-3.1.3-087CFA?logo=ktor&logoColor=white)](https://ktor.io)
-[![Koog](https://img.shields.io/badge/Koog-1.0.0-FF6F00)](https://docs.koog.ai)
-[![Gradle](https://img.shields.io/badge/Gradle-8.11+-02303A?logo=gradle&logoColor=white)](https://gradle.org)
+[![Ktor](https://img.shields.io/badge/Ktor-3.6.3-087CFA?logo=ktor&logoColor=white)](https://ktor.io)
+[![Koog](https://img.shields.io/badge/Koog-1.5.0-FF6F00)](https://docs.koog.ai)
+[![Gradle](https://img.shields.io/badge/Gradle-9.9+-02303A?logo=gradle&logoColor=white)](https://gradle.org)
 [![React](https://img.shields.io/badge/React-19-61DAFB?logo=react&logoColor=black)](https://react.dev)
-[![Vite](https://img.shields.io/badge/Vite-7-646CFF?logo=vite&logoColor=white)](https://vitejs.dev)
+[![Vite](https://img.shields.io/badge/Vite-8-646CFF?logo=vite&logoColor=white)](https://vitejs.dev)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 [![PRs Welcome](https://img.shields.io/badge/PRs-welcome-brightgreen.svg)](https://github.com/maikotrindade/mobile-tester-agent/pulls)
 
@@ -18,7 +18,7 @@ AI-powered UI test automation for **Android, iOS, and React Native** — author 
 
 ## Get Started
 
-**Prerequisites:** JDK 21, Android Platform Tools (`adb`), Node 18+ for the dashboard, one LLM API key (DeepSeek, Gemini, Claude, OpenRouter, or local Ollama).
+**Prerequisites:** JDK 21, Android Platform Tools (`adb`), Node 24.15+ for the dashboard, one LLM API key (DeepSeek, Gemini, Claude, OpenRouter, or local Ollama).
 
 ```bash
 # 1. Configure environment

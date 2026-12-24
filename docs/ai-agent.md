@@ -144,7 +144,7 @@ All concrete implementations live under [agent/executor/](../src/main/kotlin/age
 |---|---|---|---|
 | `Opus47` | `Opus47Executor` | `AnthropicModels.Opus_4_7` | `CLAUDE_API_KEY` |
 | `DeepSeekV4Flash` | `DeepSeekV4FlashExecutor` | `DeepSeekModels.DeepSeekV4Flash` | `DEEP_SEEK_KEY` |
-| `Gemini3Pro` | `Gemini3ProExecutor` | `GoogleModels.Gemini3_Pro_Preview` | `GEMINI_API_KEY` |
+| `Gemini3Pro` | `Gemini3ProExecutor` | `GoogleModels.Gemini3_1Pro_Preview` | `GEMINI_API_KEY` |
 | `GPT52Pro` | `GPT52ProExecutor` | `OpenRouterModels.GPT5_2Pro` | `OPEN_ROUTER` |
 | `QWEN36B` | `QWEN36BExecutor` | `OllamaModels.Alibaba.QWEN_3_06B` | — (local) |
 | `Llama4` | `Llama4Executor` | `OllamaModels.Groq.LLAMA_3_GROK_TOOL_USE_8B` | — (local) |

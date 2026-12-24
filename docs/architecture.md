@@ -18,7 +18,7 @@ flowchart TB
         AGENT[agent.MobileTestAgent<br/>Koog AIAgent singleton]
         STRAT[agent.strategy.TestingStrategy<br/>Koog graph]
         TOOLS[agent.tool.mobile.test.MobileTestTools<br/>+ ReportingTools<br/>platform-aware]
-        EXEC[agent.executor.*<br/>Opus 4.7 / DeepSeek V4 Flash /<br/>Gemini 3 Pro / GPT-5.2 Pro / Ollama]
+        EXEC[agent.executor.*<br/>Opus 4.7 / DeepSeek V4 Flash /<br/>Gemini 3.1 Pro / GPT-5.2 Pro / Ollama]
     end
     subgraph Targets[Device targets]
         AND[Android<br/>device / emulator]
@@ -117,7 +117,7 @@ src/main/kotlin/
     │   ├── ExecutorInfo.kt               # interface { executor, llmModel }
     │   ├── anthropic/Opus47Executor.kt           # Claude Opus 4.7
     │   ├── deepSeek/DeepSeekV4FlashExecutor.kt   # DeepSeek V4 Flash (default)
-    │   ├── google/Gemini3ProExecutor.kt          # Google Gemini 3 Pro Preview
+    │   ├── google/Gemini3ProExecutor.kt          # Google Gemini 3.1 Pro Preview
     │   ├── openRouter/GPT52ProExecutor.kt        # OpenRouter GPT-5.2 Pro
     │   ├── ollama/QWEN36BExecutor.kt             # Local Ollama, Qwen 3 0.6B
     │   ├── ollama/Llama4Executor.kt              # Local Ollama (Groq Llama 3 tool-use 8B)
