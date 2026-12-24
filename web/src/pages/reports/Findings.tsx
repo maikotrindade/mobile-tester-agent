@@ -30,7 +30,7 @@ export function Problems({ problems }: { problems: AppProblem[] }) {
 }
 
 /** What an exploratory run reported, worst first. */
-export function Findings({ findings, running }: { findings: Finding[]; running: boolean }) {
+export function Findings({ runId, findings, running }: { runId: string; findings: Finding[]; running: boolean }) {
   const { t } = useLanguage();
   const sorted = [...findings].sort((a, b) => order.indexOf(a.severity) - order.indexOf(b.severity));
   return (
@@ -51,7 +51,7 @@ export function Findings({ findings, running }: { findings: Finding[]; running: 
               <div><dt>{t('reports.evidence')}</dt><dd>{t(`evidence.${finding.evidence}`)}</dd></div>
             </dl>
             {finding.screenshotPath && (
-              <a href={fileUrl(finding.screenshotPath)} target="_blank" rel="noopener noreferrer">
+              <a href={fileUrl(runId, finding.screenshotPath)} target="_blank" rel="noopener noreferrer">
                 {t('reports.findingImage')}<span className={ui.hidden}> ({finding.title})</span>
               </a>
             )}

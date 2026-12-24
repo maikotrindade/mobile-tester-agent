@@ -32,7 +32,8 @@ Defined in [web/src/App.tsx](../web/src/App.tsx) using `react-router-dom`:
 |---|---|---|
 | `/` | [Home](../web/src/pages/home/Home.tsx) | Author scenarios, list saved ones, run tests |
 | `/explore` | [Explore](../web/src/pages/explore/Explore.tsx) | Let the agent look for problems without steps |
-| `/reports` | [Reports](../web/src/pages/reports/Reports.tsx) | Latest run: result, cost, step verdicts, assertions, recording, event timeline |
+| `/reports` | [Reports](../web/src/pages/reports/Reports.tsx) | Latest run: result, cost, step verdicts, assertions, recording, event timeline, list of runs |
+| `/reports/:runId` | [PastReport](../web/src/pages/reports/PastReport.tsx) | The same report for an earlier run, from [`GET /runs/{runId}`](api.md#get-runs) |
 | `/settings` | [Settings](../web/src/pages/settings/Settings.tsx) | LLM / agent configuration |
 | `/about` | [About](../web/src/pages/about/About.tsx) | System overview + architecture diagram |
 
@@ -215,7 +216,7 @@ web/
     └── pages/
         ├── home/                    # Home, ScenarioList, StepLine, RunBoard, useDraft, scenarios
         ├── explore/                 # Explore
-        ├── reports/                 # Reports, Findings, Timeline, format
+        ├── reports/                 # Reports, PastReport, ReportBody, RunHistory, Findings, Timeline, format
         ├── settings/
         └── about/
 ```

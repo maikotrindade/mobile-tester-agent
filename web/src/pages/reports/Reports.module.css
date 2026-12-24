@@ -144,6 +144,74 @@
   color: var(--bad);
 }
 
+.history {
+  margin-top: 0.75rem;
+  border-top: 4px solid var(--line);
+}
+
+.history li {
+  display: grid;
+  grid-template-columns: 7rem minmax(0, 1fr) auto;
+  gap: 0.25rem 1rem;
+  align-items: center;
+  padding: 0.5rem 0;
+  border-bottom: 1px solid var(--rule);
+}
+
+.history a {
+  display: grid;
+  padding: 0.25rem 0.5rem;
+  border-radius: var(--radius);
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.history a:hover {
+  background: var(--hover);
+}
+
+.history a[aria-current] {
+  background: var(--signal);
+  color: var(--on-signal);
+}
+
+.history time {
+  color: var(--muted);
+  font-size: 0.9375rem;
+  font-weight: 400;
+}
+
+.history a[aria-current] time {
+  color: inherit;
+}
+
+.historyStatus {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.375rem;
+  font-weight: 700;
+}
+
+.historyStatus[data-status='passed'] {
+  color: var(--ok);
+}
+
+.historyStatus[data-status='failed'] {
+  color: var(--bad);
+}
+
+.historyStatus[data-status='stopped'] {
+  color: var(--warn);
+}
+
+.historyFacts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 1rem;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+
 .recording {
   display: grid;
   gap: 0.75rem;
@@ -366,6 +434,10 @@ button.eventHead:hover {
 
   .verdictResult {
     grid-column: 2;
+  }
+
+  .history li {
+    grid-template-columns: minmax(0, 1fr);
   }
 
   .event {

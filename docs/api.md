@@ -274,6 +274,7 @@ Each entry has `runId`, `startedAt`, `mode` (`scenario` or `explore`), `scenario
 
 - `GET /runs/{runId}` returns the full manifest, in the same format as `GET /report`.
 - `GET /runs/{runId}/markdown` returns a summary to paste into a pull request or an issue: outcome, cost, steps, assertions and app problems.
+- `GET /runs/{runId}/flow` and `GET /runs/{runId}/findings` work like [`GET /report/flow`](#get-reportflow) and [`GET /report/findings`](#get-reportfindings).
 - `GET /runs/{runId}/file?path=…` returns one of its screenshots or recordings.
 
 ### `GET /runs/compare?baseline={runId}&current={runId}`

@@ -1,5 +1,8 @@
 package server
 
+import agent.exploration.Findings
+import agent.reporting.MaestroFlow
+import agent.reporting.ReportManifest
 import agent.reporting.RunStore
 import agent.reporting.RunSummary
 import agent.reporting.compareRuns
@@ -44,6 +47,14 @@ fun Route.runRoutes(store: () -> RunStore) {
         call.respondText(run.toMarkdown(), ContentType.Text.Plain)
     }
 
+    get("/runs/{id}/flow") {
+        call.respondFlow(store().find(call.parameters["id"].orEmpty()), "Run not found")
+    }
+
+    get("/runs/{id}/findings") {
+        call.respondFindings(store().find(call.parameters["id"].orEmpty()), "Run not found")
+    }
+
     get("/runs/{id}/file") {
         val dir = store().dir(call.parameters["id"].orEmpty())
             ?: return@get call.respondText("Run not found", status = HttpStatusCode.NotFound)
@@ -74,6 +85,22 @@ suspend fun ApplicationCall.respondManifest(runDir: File?, missing: String) {
     val manifest = runDir?.let { File(it, RunStore.MANIFEST) }
     if (manifest == null || !manifest.exists()) return respondText(missing, status = HttpStatusCode.NotFound)
     respondText(manifest.readText(), ContentType.Application.Json)
+}
+
+suspend fun ApplicationCall.respondFlow(report: ReportManifest?, missing: String) {
+    if (report == null) return respondText(missing, status = HttpStatusCode.NotFound)
+    if (report.events.none { it.type == "tool" }) {
+        return respondText("The report has no actions: was logging disabled?", status = HttpStatusCode.NotFound)
+    }
+    respondText(MaestroFlow.of(report), ContentType.Text.Plain)
+}
+
+suspend fun ApplicationCall.respondFindings(report: ReportManifest?, missing: String) {
+    if (report == null) return respondText(missing, status = HttpStatusCode.NotFound)
+    respondText(
+        Findings.toMarkdown(report.packageName, report.persona, report.findings, report.problems),
+        ContentType.Text.Plain
+    )
 }
 
 /** Serves the `path` query parameter from [runDir], and nothing outside it. */

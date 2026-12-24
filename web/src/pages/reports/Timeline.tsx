@@ -100,14 +100,14 @@ export function Timeline({ manifest }: { manifest: ReportManifest }) {
                     {event.screenshotPath && (
                       <figure className={styles.shot}>
                         <img
-                          src={fileUrl(event.screenshotPath)}
+                          src={fileUrl(manifest.runId, event.screenshotPath)}
                           loading="lazy"
                           alt={previous?.toolName
                             ? t('reports.screenshotAlt', { tool: previous.toolName, index: event.index })
                             : t('reports.screenshotAltPlain', { index: event.index })}
                         />
                         <figcaption>
-                          <a href={fileUrl(event.screenshotPath)} target="_blank" rel="noopener noreferrer">
+                          <a href={fileUrl(manifest.runId, event.screenshotPath)} target="_blank" rel="noopener noreferrer">
                             {t('reports.openImage')}<span className={ui.hidden}> ({t('reports.event', { index: event.index })})</span>
                           </a>
                         </figcaption>
