@@ -66,6 +66,8 @@ The format is enforced by the system prompt — see [ai-agent.md](ai-agent.md#sy
 | `400 Bad Request` | `packageName` blank | `Missing packageName` |
 | `400 Bad Request` | `steps` empty | `Missing steps` |
 | `400 Bad Request` | `persona` is not a known id | `Unknown persona: <id>` |
+| `400 Bad Request` | A step is blank, or `packageName` is not a package name | `Step 2 is blank`, `Invalid packageName: …` |
+| `400 Bad Request` | The body is not valid JSON or misses a field | `Invalid request body: <reason>` |
 | `409 Conflict` | Another run is in progress | `A test is already running` |
 | `500 Internal Server Error` | Agent throws | `Error: <ExceptionClass>: <message>` |
 
@@ -107,6 +109,22 @@ Each finding has a title, a severity, the steps to reproduce it, a screenshot, a
 
 Findings can be wrong and two runs differ. Read them before opening issues, and keep exploratory runs out of blocking CI checks.
 
+## `GET /report/flow`
+
+The path of the latest run as a [Maestro](https://maestro.dev) flow, to replay it in CI with no model:
+
+```bash
+curl http://localhost:8080/report/flow > flow.yaml
+maestro test -e TEXT_1="user@example.com" flow.yaml
+```
+
+* Taps use the name or id of the element. One with neither is stored by position, with a comment.
+* What the agent confirmed with `verifyElementVisible` or `verifyElementNotVisible` becomes an assertion.
+* Typed texts are replaced by `TEXT_1`, `TEXT_2`..., because they may hold personal data.
+* Failed actions are left out. Actions with no Maestro match become a comment.
+
+Review the flow before you rely on it. The agent may have taken detours, and a tap on one of several elements with the same name replays on the first. Logs must be enabled during the run, otherwise the answer is `404`.
+
 ## `GET /report/findings`
 
 The findings of the latest report as Markdown, worst first, ready to paste into an issue tracker.
@@ -124,6 +142,18 @@ With a persona, the run:
 3. Puts every setting back when the run ends, fails or is stopped, and when the server shuts down.
 
 A setting whose current value cannot be read is left alone. If the server is killed outright (`kill -9`, power loss) during a run, the settings stay changed: put them back in the phone's settings.
+
+---
+
+## `POST /validate-test`
+
+Checks a scenario without a device or an LLM. Takes the same body as `POST /run-test` and answers `200 OK`:
+
+```json
+{ "valid": true, "errors": [], "warnings": ["The last step checks nothing; end on a visible result"] }
+```
+
+`/run-test` refuses a scenario with `errors`. `warnings` do not stop a run; they point at what makes runs unreliable.
 
 ---
 
@@ -207,6 +237,7 @@ Returns the manifest of the latest run as JSON, or `404` when there is none. It 
 
 | Field | Values | Meaning |
 |---|---|---|
+| `runId` | string | Identifies the run in [`GET /runs`](#get-runs) |
 | `status` | `running`, `completed`, `failed`, `stopped` | What happened to the agent |
 | `outcome` | `PASSED` | The agent finished and reported every step as passed |
 | | `FAILED` | At least one step failed |
@@ -221,6 +252,25 @@ Returns the manifest of the latest run as JSON, or `404` when there is none. It 
 | `toolCalls` | object | Number of calls per tool, counted even when logs are off |
 
 `events` holds the tool calls and screenshots. Fetch a screenshot or recording with `GET /report/file?path=<path from the manifest>`.
+
+---
+
+## `GET /runs`
+
+Lists past runs, newest first. Each run is kept in its own folder under `$HOME_PATH/reports/runs/`. The 50 most recent are kept; starting a new run deletes the oldest beyond that, with its screenshots and video.
+
+| Query | Meaning |
+|---|---|
+| `scenario` | Only runs with exactly this goal |
+| `packageName` | Only runs of this app |
+| `limit` | At most this many runs |
+
+Each entry has `runId`, `startedAt`, `mode` (`scenario` or `explore`), `scenario`, `packageName`, `status`, `outcome`, `model`, `durationMs`, `totalTokens`, `toolCalls`, `stepsPassed` and `stepsTotal`.
+
+- `GET /runs/{runId}` returns the full manifest, in the same format as `GET /report`.
+- `GET /runs/{runId}/file?path=…` returns one of its screenshots or recordings.
+
+A run cut short because the backend died is closed as `failed` the next time the backend starts.
 
 ---
 

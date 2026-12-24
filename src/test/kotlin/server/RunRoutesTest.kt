@@ -1,0 +1,72 @@
+package server
+
+import agent.reporting.ReportManifest
+import agent.reporting.RunStore
+import agent.reporting.RunSummary
+import agent.reporting.manifest
+import io.ktor.client.request.*
+import io.ktor.client.statement.*
+import io.ktor.http.*
+import io.ktor.server.routing.*
+import io.ktor.server.testing.*
+import kotlinx.serialization.json.Json
+import java.io.File
+import java.nio.file.Files
+import java.time.Instant
+import kotlin.test.AfterTest
+import kotlin.test.Test
+import kotlin.test.assertEquals
+
+class RunRoutesTest {
+    private val root = Files.createTempDirectory("runs").toFile()
+    private val store = RunStore(root)
+
+    @AfterTest
+    fun cleanUp() {
+        root.deleteRecursively()
+    }
+
+    private fun save(second: Long, build: (String) -> ReportManifest): String {
+        val dir = store.create(Instant.parse("2026-01-01T10:00:00Z").plusSeconds(second))
+        File(dir, RunStore.MANIFEST).writeText(
+            RunStore.PRETTY.encodeToString(ReportManifest.serializer(), build(dir.name))
+        )
+        return dir.name
+    }
+
+    private fun serve(test: suspend ApplicationTestBuilder.() -> Unit) = testApplication {
+        application {
+            configureHTTP()
+            routing { runRoutes { store } }
+        }
+        test()
+    }
+
+    @Test
+    fun `lists, filters and limits runs`() = serve {
+        save(1) { manifest(it, scenario = "Login works") }
+        val search = save(2) { manifest(it, scenario = "Search works") }
+
+        val all = Json.decodeFromString<List<RunSummary>>(client.get("/runs").bodyAsText())
+        assertEquals(listOf("Search works", "Login works"), all.map { it.scenario })
+        assertEquals(1, all.first().stepsPassed)
+
+        val filtered = Json.decodeFromString<List<RunSummary>>(client.get("/runs?scenario=Search%20works").bodyAsText())
+        assertEquals(listOf(search), filtered.map { it.runId })
+        assertEquals(1, Json.decodeFromString<List<RunSummary>>(client.get("/runs?limit=1").bodyAsText()).size)
+        assertEquals(HttpStatusCode.BadRequest, client.get("/runs?limit=0").status)
+    }
+
+    @Test
+    fun `serves one run and its files, and nothing outside it`() = serve {
+        val id = save(1) { manifest(it) }
+        File(root, "$id/log.txt").writeText("hello")
+        File(root, "secret.txt").writeText("no")
+
+        assertEquals(HttpStatusCode.OK, client.get("/runs/$id").status)
+        assertEquals("hello", client.get("/runs/$id/file?path=log.txt").bodyAsText())
+        assertEquals(HttpStatusCode.Forbidden, client.get("/runs/$id/file?path=../secret.txt").status)
+        assertEquals(HttpStatusCode.NotFound, client.get("/runs/20200101-000000-000").status)
+        assertEquals(HttpStatusCode.NotFound, client.get("/runs/..%2F..").status)
+    }
+}

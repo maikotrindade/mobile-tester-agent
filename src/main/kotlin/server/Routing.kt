@@ -7,6 +7,7 @@ import agent.executor.ModelProvider
 import agent.exploration.Findings
 import agent.model.RunOptions
 import agent.persona.Personas
+import agent.reporting.MaestroFlow
 import agent.reporting.Redactor
 import agent.reporting.ReportRecorder
 import io.ktor.http.*
@@ -23,7 +24,7 @@ import server.model.modelsResponse
 import server.model.toExploreResponse
 import server.model.toMobileConfig
 import server.model.toRunOptions
-import java.io.File
+import server.model.validate
 
 fun Application.configureRouting() {
     routing {
@@ -33,14 +34,9 @@ fun Application.configureRouting() {
                 val goal = request.goal
                 val packageName = request.packageName
                 val stepsAsStrings = request.steps
-                if (goal.isBlank()) {
-                    return@post call.respondText("Missing goal", status = HttpStatusCode.BadRequest)
-                }
-                if (packageName.isBlank()) {
-                    return@post call.respondText("Missing packageName", status = HttpStatusCode.BadRequest)
-                }
-                if (stepsAsStrings.isEmpty()) {
-                    return@post call.respondText("Missing steps", status = HttpStatusCode.BadRequest)
+                val errors = request.validate().errors
+                if (errors.isNotEmpty()) {
+                    return@post call.respondText(errors.joinToString("\n"), status = HttpStatusCode.BadRequest)
                 }
                 val persona = request.persona?.let {
                     Personas.find(it)
@@ -66,6 +62,8 @@ fun Application.configureRouting() {
                 )
                 val result = MobileTestAgent.runAgent(goal, packageName, stepsAsStrings, persona, options)
                 call.respond(result)
+            } catch (e: BadRequestException) {
+                call.respondInvalidBody(e)
             } catch (e: AgentBusyException) {
                 call.respondText(e.message.orEmpty(), status = HttpStatusCode.Conflict)
             } catch (e: Exception) {
@@ -104,6 +102,15 @@ fun Application.configureRouting() {
             }
         }
 
+        get("/report/flow") {
+            val report = ReportRecorder.snapshot()
+                ?: return@get call.respondText("No report available", status = HttpStatusCode.NotFound)
+            if (report.events.none { it.type == "tool" }) {
+                return@get call.respondText("The report has no actions: was logging disabled?", status = HttpStatusCode.NotFound)
+            }
+            call.respondText(MaestroFlow.of(report), ContentType.Text.Plain)
+        }
+
         get("/report/findings") {
             val report = ReportRecorder.snapshot()
                 ?: return@get call.respondText("No report available", status = HttpStatusCode.NotFound)
@@ -117,6 +124,14 @@ fun Application.configureRouting() {
             call.respond(Personas.all)
         }
 
+        post("/validate-test") {
+            try {
+                call.respond(call.receive<AgentRequest>().validate())
+            } catch (e: BadRequestException) {
+                call.respondInvalidBody(e)
+            }
+        }
+
         post("/stop-test") {
             val stopped = MobileTestAgent.stop()
             if (stopped) {
@@ -127,35 +142,13 @@ fun Application.configureRouting() {
         }
 
         get("/report") {
-            val manifest = File(ReportRecorder.rootDir, "manifest.json")
-            if (!manifest.exists()) {
-                return@get call.respondText("No report available", status = HttpStatusCode.NotFound)
-            }
-            call.respondText(manifest.readText(), ContentType.Application.Json, HttpStatusCode.OK)
+            call.respondManifest(ReportRecorder.latestDir, "No report available")
         }
 
         get("/report/file") {
-            val rel = call.request.queryParameters["path"]
-            if (rel.isNullOrBlank()) {
-                return@get call.respondText("Missing path", status = HttpStatusCode.BadRequest)
-            }
-            val root = ReportRecorder.rootDir.canonicalFile
-            val target = File(root, rel).canonicalFile
-            if (!target.path.startsWith(root.path + File.separator) && target.path != root.path) {
-                return@get call.respondText("Forbidden", status = HttpStatusCode.Forbidden)
-            }
-            if (!target.exists() || !target.isFile) {
-                return@get call.respondText("Not found", status = HttpStatusCode.NotFound)
-            }
-            val contentType = when (target.extension.lowercase()) {
-                "png" -> ContentType.Image.PNG
-                "jpg", "jpeg" -> ContentType.Image.JPEG
-                "mp4" -> ContentType.Video.MP4
-                "json" -> ContentType.Application.Json
-                "txt", "log" -> ContentType.Text.Plain
-                else -> ContentType.Application.OctetStream
-            }
-            call.respondBytes(target.readBytes(), contentType)
+            val dir = ReportRecorder.latestDir
+                ?: return@get call.respondText("Not found", status = HttpStatusCode.NotFound)
+            call.respondRunFile(dir)
         }
 
         get("/models") {
@@ -176,6 +169,8 @@ fun Application.configureRouting() {
             }
         }
 
+        runRoutes { ReportRecorder.store }
+
         post("/config") {
             try {
                 val configApi = call.receive<MobileTesterConfigAPI>()
@@ -189,4 +184,11 @@ fun Application.configureRouting() {
             }
         }
     }
+}
+
+/** Names the cause without quoting the body, which may hold secrets. */
+private suspend fun ApplicationCall.respondInvalidBody(e: BadRequestException) {
+    val cause = generateSequence<Throwable>(e) { it.cause }.last()
+    val reason = cause.message.orEmpty().lineSequence().first().substringBefore("JSON input").trim()
+    respondText("Invalid request body: $reason", status = HttpStatusCode.BadRequest)
 }
