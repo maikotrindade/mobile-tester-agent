@@ -61,17 +61,25 @@ A Kotlin/Ktor server receives a scenario, a Koog `AIAgent` reasons step-by-step,
 
 ```mermaid
 flowchart LR
-    U[User] -->|writes scenario| FE[Web Dashboard<br/>React + Vite]
-    FE -->|POST /run-test| API[Ktor HTTP API]
-    API --> AGENT[MobileTestAgent<br/>Koog AIAgent]
-    AGENT <-->|reasoning| LLM[(LLM<br/>DeepSeek / Gemini /<br/>Claude / OpenRouter / Ollama)]
-    AGENT -->|Tool calls| TOOLS[MobileTestTools<br/>platform-aware]
-    TOOLS --> AND[Android<br/>device / emulator]
-    TOOLS --> IOS[iOS<br/>device / simulator]
-    TOOLS --> RN[React Native<br/>app on Android or iOS]
-    AGENT -->|result| API
-    API -->|JSON| FE
-    FE -.->|scenarios| FS[(Firebase Firestore)]
+    UI("🖥️ <b>Dashboard</b><br/>React + Vite")
+    API("⚡ <b>API</b><br/>Ktor")
+    AGENT("🤖 <b>Agent</b><br/>Koog")
+    LLM("🧠 <b>LLM</b><br/>cloud or local")
+    TOOLS("🛠️ <b>Tools</b><br/>tap · swipe · verify")
+    APP("📱 <b>Mobile app</b><br/>Android · iOS<br/>React Native")
+
+    UI <-->|scenario / report| API
+    API <--> AGENT
+    AGENT <-->|reason| LLM
+    AGENT <-->|act| TOOLS
+    TOOLS <--> APP
+
+    classDef edge fill:#334155,stroke:#334155,color:#ffffff
+    classDef core fill:#4f46e5,stroke:#4f46e5,color:#ffffff
+    classDef target fill:#047857,stroke:#047857,color:#ffffff
+    class UI,API edge
+    class AGENT,LLM,TOOLS core
+    class APP target
 ```
 
 Detailed design lives in [docs/](docs/):
