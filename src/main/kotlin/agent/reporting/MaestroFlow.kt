@@ -23,7 +23,7 @@ object MaestroFlow {
     /** Tools that only look or wait: Maestro waits for each element by itself. */
     private val LOOKS = setOf(
         "findUiElementsByText", "perceiveScreen", "getScreenDump", "getScreenSize", "wait",
-        "checkAppHealth", "auditAccessibility", "reportFinding", "hideKeyboard"
+        "waitForElement", "checkAppHealth", "auditAccessibility", "reportFinding", "hideKeyboard"
     )
 
     fun of(report: ReportManifest): String {
@@ -55,6 +55,8 @@ object MaestroFlow {
                 "goBack" -> commands += "- back"
                 "swipeUp" -> commands += swipe("50%,75%", "50%,15%")
                 "swipeDown" -> commands += swipe("50%,25%", "50%,85%")
+                "scrollUntilVisible" -> commands += "- scrollUntilVisible:\n    element:\n        ${selector(contains(args["text"].orEmpty()), args["selectorType"])}" +
+                        "\n    direction: ${args["direction"].orEmpty().ifBlank { "down" }.uppercase()}"
                 "verifyElementVisible" -> commands += "- assertVisible:\n    ${selector(contains(args["text"].orEmpty()), args["selectorType"])}"
                 "verifyElementNotVisible" -> commands += "- assertNotVisible:\n    ${selector(contains(args["text"].orEmpty()), args["selectorType"])}"
                 else -> commands += "# Not exported, add it by hand: ${call.toolName}"

@@ -163,7 +163,7 @@ def clean(result):
 
 def is_observation(event):
     name, result = event.get("toolName"), clean(event.get("result"))
-    if name in ("verifyElementVisible", "verifyElementNotVisible"):
+    if name in ("verifyElementVisible", "verifyElementNotVisible", "waitForElement", "scrollUntilVisible"):
         return result.startswith(("VISIBLE", "OK"))
     if name == "perceiveScreen":
         return result.startswith("OK")
@@ -237,7 +237,8 @@ def judge(scenario, http_status, body, manifest, nodes, screen_problem):
             doubts.append("nothing was observed after the last action")
         # The LLM may accept a lookalike, so each label must appear in what the tools really returned.
         seen = " ".join(clean(e.get("result")) for e in tools
-                        if is_observation(e) and e["toolName"] != "verifyElementNotVisible").lower()
+                        if is_observation(e) and e["toolName"] != "verifyElementNotVisible"
+                        and " is gone after " not in clean(e.get("result"))).lower()
         doubts += [f"step {i} asks to verify '{label}', which was never seen"
                    for i, step in enumerate(scenario["steps"], 1) for label in labels_to_see(step)
                    if label.lower() not in seen and not on_screen(nodes or [], label)]
