@@ -34,6 +34,10 @@ data class ReportManifest(
     val screenshotsEnabled: Boolean,
     val recordingEnabled: Boolean,
     var status: String = "running",
+    var outcome: Outcome? = null,
+    var steps: List<StepVerdict> = emptyList(),
+    var finalOutput: String? = null,
+    var error: String? = null,
     val videoChunks: MutableList<String> = mutableListOf(),
     val events: MutableList<ReportEvent> = mutableListOf()
 )
@@ -59,7 +63,7 @@ object ReportRecorder {
     @Volatile private var videoChunker: VideoChunker? = null
 
     @Synchronized
-    fun startRun(scenario: String, packageName: String, config: MobileTesterConfig) {
+    fun startRun(scenario: String, packageName: String, steps: List<String>, config: MobileTesterConfig) {
         if (rootDir.exists()) rootDir.deleteRecursively()
         rootDir.mkdirs()
         if (config.screenshotsEnabled) screenshotsDir.mkdirs()
@@ -71,6 +75,7 @@ object ReportRecorder {
             startedAt = isoFmt.format(Instant.now()),
             scenario = scenario,
             packageName = packageName,
+            steps = StepVerdicts.parse("", steps),
             logsEnabled = config.logsEnabled,
             screenshotsEnabled = config.screenshotsEnabled,
             recordingEnabled = config.recordingEnabled
@@ -143,15 +148,21 @@ object ReportRecorder {
         flush()
     }
 
+    /** Closes the run. Only the first call counts, so a later, vaguer failure cannot hide the cause. */
     @Synchronized
-    fun endRun(status: String) {
+    fun endRun(status: String, finalOutput: String? = null, error: String? = null) {
+        val m = manifest ?: return
+        if (m.endedAt != null) return
         videoChunker?.stop()
         videoChunker = null
-        val m = manifest ?: return
         m.status = status
+        m.finalOutput = finalOutput
+        m.error = error
+        m.steps = StepVerdicts.parse(finalOutput.orEmpty(), m.steps.map { it.text })
+        m.outcome = outcomeOf(status, m.steps)
         m.endedAt = isoFmt.format(Instant.now())
         if (m.logsEnabled) {
-            logFile.appendText("[${tsFmt.format(Instant.now())}] Run ended — status=$status\n")
+            logFile.appendText("[${tsFmt.format(Instant.now())}] Run ended — status=$status outcome=${m.outcome}\n")
         }
         flush()
     }

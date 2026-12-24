@@ -1,6 +1,6 @@
 # HTTP API
 
-The backend exposes a tiny Ktor HTTP surface — three endpoints. JSON in, JSON/text out. The same endpoints drive **Android, iOS, and React Native** test runs; the platform is implied by the `packageName` you submit.
+The backend exposes a tiny Ktor HTTP surface. JSON in, JSON/text out. The same endpoints drive **Android, iOS, and React Native** test runs; the platform is implied by the `packageName` you submit.
 
 Defined in [server/Routing.kt](../src/main/kotlin/server/Routing.kt) and bound to port `8080` by [src/main/resources/application.yaml](../src/main/resources/application.yaml).
 
@@ -134,6 +134,27 @@ curl -X POST http://localhost:8080/api-keys \
 | `400 Bad Request` | Unreadable body, unknown provider, empty key, or a provider that needs no key | The reason, without the key |
 
 > The API has no authentication and the server listens on every network interface. Send keys over `localhost` only, and use `.env` on a shared network.
+
+---
+
+## `GET /report`
+
+Returns the manifest of the latest run as JSON, or `404` when there is none. It is rewritten while a run is in progress.
+
+`status` says whether the agent finished. `outcome` says whether the test passed:
+
+| Field | Values | Meaning |
+|---|---|---|
+| `status` | `running`, `completed`, `failed`, `stopped` | What happened to the agent |
+| `outcome` | `PASSED` | The agent finished and reported every step as passed |
+| | `FAILED` | At least one step failed |
+| | `INCONCLUSIVE` | A step has no verdict, or the agent did not finish |
+| | `null` | The run is still in progress |
+| `steps` | list | `step`, `text`, `verdict` (`PASS`, `FAIL`, `MISSING`) and `reason` for each step |
+| `finalOutput` | string or `null` | The agent's closing summary |
+| `error` | string or `null` | Why the agent failed |
+
+`events` holds the tool calls and screenshots. Fetch a screenshot or recording with `GET /report/file?path=<path from the manifest>`.
 
 ---
 
