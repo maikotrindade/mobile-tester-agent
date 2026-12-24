@@ -30,6 +30,13 @@ class AgentRequestTest {
     }
 
     @Test
+    fun `secrets are optional and reach the run options`() {
+        val without = json.decodeFromString<AgentRequest>("""{"goal":"x","packageName":"com.app","steps":["a"]}""")
+        assertEquals(emptyList(), without.toRunOptions().secrets)
+        assertEquals(listOf("s"), without.copy(secrets = listOf("s")).toRunOptions().secrets)
+    }
+
+    @Test
     fun `missing required field fails to deserialize`() {
         val payload = """{"goal":"x","steps":[]}"""
         assertFailsWith<Exception> { json.decodeFromString<AgentRequest>(payload) }

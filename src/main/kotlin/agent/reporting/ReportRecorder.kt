@@ -1,6 +1,7 @@
 package agent.reporting
 
 import agent.model.MobileTesterConfig
+import agent.model.RunOptions
 import agent.tool.mobile.test.utils.AdbUtils
 import io.github.cdimascio.dotenv.dotenv
 import kotlinx.serialization.Serializable
@@ -66,18 +67,20 @@ object ReportRecorder {
 
     @Volatile private var manifest: ReportManifest? = null
     private var trace = RunTrace()
+    @Volatile private var redactor = Redactor()
     @Volatile private var eventCounter: Int = 0
     @Volatile private var screenshotCounter: Int = 0
     @Volatile private var videoChunker: VideoChunker? = null
 
     @Synchronized
-    fun startRun(scenario: String, packageName: String, steps: List<String>, config: MobileTesterConfig) {
+    fun startRun(scenario: String, packageName: String, steps: List<String>, config: MobileTesterConfig, options: RunOptions) {
         if (rootDir.exists()) rootDir.deleteRecursively()
         rootDir.mkdirs()
         if (config.screenshotsEnabled) screenshotsDir.mkdirs()
         if (config.recordingEnabled) videoDir.mkdirs()
 
         trace = RunTrace()
+        redactor = Redactor(options.secrets)
         eventCounter = 0
         screenshotCounter = 0
         manifest = ReportManifest(
@@ -92,7 +95,7 @@ object ReportRecorder {
         flush()
 
         if (config.logsEnabled) {
-            logFile.writeText("[${tsFmt.format(Instant.now())}] Run started — scenario=$scenario package=$packageName\n")
+            logFile.writeText("[${tsFmt.format(Instant.now())}] Run started — scenario=${redactor.redact(scenario)} package=$packageName\n")
         }
 
         if (config.recordingEnabled) {
@@ -119,7 +122,7 @@ object ReportRecorder {
         val m = manifest ?: return
         trace.toolCalls.add(call)
         m.toolCalls = trace.toolCounts()
-        if (m.logsEnabled) logToolCall(m, call)
+        if (m.logsEnabled) logToolCall(m, redactor.redact(call))
         flush()
     }
 
@@ -191,6 +194,20 @@ object ReportRecorder {
 
     private fun flush() {
         val m = manifest ?: return
-        manifestFile.writeText(json.encodeToString(m))
+        manifestFile.writeText(json.encodeToString(m.redacted()))
     }
+
+    @Synchronized
+    fun redact(text: String): String = redactor.redact(text)
+
+    @Synchronized
+    fun redact(call: ToolCall): ToolCall = redactor.redact(call)
+
+    /** Applied on every write, so a value learned mid-run is also masked in what came before it. */
+    private fun ReportManifest.redacted() = copy(
+        scenario = redactor.redact(scenario),
+        steps = steps.map { it.copy(text = redactor.redact(it.text), reason = redactor.redact(it.reason)) },
+        finalOutput = finalOutput?.let(redactor::redact),
+        error = error?.let(redactor::redact)
+    )
 }

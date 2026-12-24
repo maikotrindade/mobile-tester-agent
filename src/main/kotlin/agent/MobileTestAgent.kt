@@ -3,6 +3,7 @@
 package agent
 
 import agent.model.MobileTesterConfig
+import agent.model.RunOptions
 import agent.reporting.ReportRecorder
 import agent.reporting.ToolCall
 import agent.strategy.TestingStrategy
@@ -36,11 +37,16 @@ object MobileTestAgent {
         return true
     }
 
-    suspend fun runAgent(goal: String, packageName: String, steps: List<String>): String = supervisorScope {
+    suspend fun runAgent(
+        goal: String,
+        packageName: String,
+        steps: List<String>,
+        options: RunOptions = RunOptions()
+    ): String = supervisorScope {
         val appPackage = packageName
         val resultDeferred = CompletableDeferred<String>()
 
-        ReportRecorder.startRun(goal, appPackage, steps, config)
+        ReportRecorder.startRun(goal, appPackage, steps, config, options)
 
         val agentConfig = AIAgentConfig(
             prompt = prompt("mobileTester", LLMParams(temperature = config.llmTemperature)) {
@@ -130,9 +136,8 @@ object MobileTestAgent {
                 }
 
                 onToolCallStarting { eventContext ->
-                    println(
-                        "Tool called: tool ${eventContext.toolName}, args ${eventContext.toolArgs}"
-                    )
+                    val call = ReportRecorder.redact(ToolCall.of(eventContext.toolName, eventContext.toolArgs, ""))
+                    println("Tool called: tool ${call.name}, args ${call.args}")
                 }
 
                 onToolCallCompleted { eventContext ->
@@ -216,7 +221,7 @@ object MobileTestAgent {
             }
         }
         try {
-            resultDeferred.await()
+            ReportRecorder.redact(resultDeferred.await())
         } finally {
             currentJob = null
         }

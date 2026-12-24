@@ -19,6 +19,9 @@ Runs a single test scenario on the connected device. **Synchronous** — the res
 | `goal` | string | yes | Human-readable objective of the test |
 | `packageName` | string | yes | Platform-native app identifier — Android package id, iOS bundle id, or the bundle/package of a React Native app (e.g. `com.example.myapp`). Supplied by the caller; the backend has no hardcoded default and rejects the request with `400` if it is blank. |
 | `steps` | string[] | yes | Ordered list of natural-language steps the agent will execute |
+| `secrets` | string[] | no | Values to mask in the report, the logs and the response, such as a test password |
+
+Text typed into a password-like field, `password: value` pairs, `Authorization` values and URL queries are masked even when they are not listed. **Screenshots and recordings are not masked.**
 
 Defined in [server/model/AgentRequest.kt](../src/main/kotlin/server/model/AgentRequest.kt).
 

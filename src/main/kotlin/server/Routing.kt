@@ -1,6 +1,7 @@
 package server
 
 import agent.MobileTestAgent
+import agent.reporting.Redactor
 import agent.reporting.ReportRecorder
 import io.ktor.http.*
 import io.ktor.server.application.*
@@ -10,6 +11,7 @@ import io.ktor.server.routing.*
 import server.model.AgentRequest
 import server.model.MobileTesterConfigAPI
 import server.model.toMobileConfig
+import server.model.toRunOptions
 import java.io.File
 
 fun Application.configureRouting() {
@@ -38,15 +40,17 @@ fun Application.configureRouting() {
                     if (cfg.screenshotsEnabled) add("Screenshots enabled")
                     if (cfg.recordingEnabled) add("Recording enabled")
                 }.joinToString(" | ")
+                val options = request.toRunOptions()
+                val redactor = Redactor(options.secrets)
                 println(
                     "\n###### API REQUEST\n" +
-                            "\n * Goal: $goal" +
+                            "\n * Goal: ${redactor.redact(goal)}" +
                             "\n * App: $packageName" +
                             "\n * Settings: $toggles" +
-                            "\n * Steps: $stepsAsStrings" +
+                            "\n * Steps: ${stepsAsStrings.map(redactor::redact)}" +
                             "\n######\n"
                 )
-                val result = MobileTestAgent.runAgent(goal, packageName, stepsAsStrings)
+                val result = MobileTestAgent.runAgent(goal, packageName, stepsAsStrings, options)
                 call.respond(result)
             } catch (e: Exception) {
                 e.printStackTrace()
