@@ -1,5 +1,6 @@
 package agent.reporting
 
+import agent.assertion.AssertionResult
 import kotlin.test.Test
 import kotlin.test.assertEquals
 
@@ -47,5 +48,13 @@ class StepVerdictsTest {
         assertEquals(Outcome.INCONCLUSIVE, outcomeOf("completed", listOf(pass, missing)))
         assertEquals(Outcome.INCONCLUSIVE, outcomeOf("stopped", listOf(pass)))
         assertEquals(Outcome.INCONCLUSIVE, outcomeOf("completed", emptyList()))
+    }
+
+    @Test
+    fun `a failed assertion fails a completed run, whatever the agent says`() {
+        val pass = StepVerdict(1, "a", Verdict.PASS)
+        val broken = AssertionResult("x", "tool_called", false, "", 1.0)
+        assertEquals(Outcome.FAILED, outcomeOf("completed", listOf(pass), listOf(broken)))
+        assertEquals(Outcome.INCONCLUSIVE, outcomeOf("stopped", listOf(pass), listOf(broken)))
     }
 }

@@ -41,5 +41,8 @@ class RunTrace {
     val toolCalls = mutableListOf<ToolCall>()
     var usage = TokenUsage()
 
+    /** The app in front after each tool call, read only when an assertion needs it. */
+    val foreground = mutableListOf<String>()
+
     fun toolCounts(): Map<String, Int> = toolCalls.groupingBy { it.name }.eachCount().toSortedMap()
 }

@@ -1,0 +1,35 @@
+package server.model
+
+import agent.assertion.Assertions
+import kotlinx.serialization.Serializable
+
+@Serializable
+data class ValidationResult(val valid: Boolean, val errors: List<String>, val warnings: List<String>)
+
+private const val MAX_RELIABLE_STEPS = 10
+
+// The name ends up in `adb shell` commands, so nothing a shell could interpret is allowed.
+private val PACKAGE_NAME = Regex("""[A-Za-z][A-Za-z0-9_-]*(\.[A-Za-z0-9_-]+)+""")
+private val CHECK = Regex("""(?i)\b(verify|check|confirm|assert|ensure|expect|visible|shown|displayed)""")
+private val OPENS_APP = Regex("""(?i)\b(open|launch|start) the app\b""")
+
+/** Checks a scenario without a device or an LLM. Errors stop a run; warnings only predict trouble. */
+fun AgentRequest.validate(): ValidationResult {
+    val errors = buildList {
+        if (goal.isBlank()) add("Missing goal")
+        if (packageName.isBlank()) add("Missing packageName")
+        else if (!PACKAGE_NAME.matches(packageName)) add("Invalid packageName: $packageName")
+        if (steps.isEmpty()) add("Missing steps")
+        steps.forEachIndexed { i, step -> if (step.isBlank()) add("Step ${i + 1} is blank") }
+        addAll(Assertions.validate(assertions))
+    }
+    val warnings = buildList {
+        if (errors.isNotEmpty()) return@buildList
+        if (steps.size > MAX_RELIABLE_STEPS) {
+            add("${steps.size} steps: long runs lose track of the current step, so consider splitting the scenario")
+        }
+        if (!CHECK.containsMatchIn(steps.last())) add("The last step checks nothing; end on a visible result")
+        if (OPENS_APP.containsMatchIn(steps.first())) add("Step 1 opens the app, but it is already open when step 1 begins")
+    }
+    return ValidationResult(errors.isEmpty(), errors, warnings)
+}
