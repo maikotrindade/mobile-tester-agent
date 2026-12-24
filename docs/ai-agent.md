@@ -135,6 +135,10 @@ Step 2: FAIL — <one-line reason>
 ...
 ```
 
+### Exploratory runs
+
+`POST /explore` uses another prompt, [ExplorationPrompt.kt](../src/main/kotlin/agent/prompt/ExplorationPrompt.kt), and one more tool, `reportFinding`. There are no steps and no PASS/FAIL: the agent gets a goal and an action budget, and the result is a list of findings. A finding whose title repeats an earlier one is not recorded twice. See [api.md](api.md#post-explore).
+
 ---
 
 ## 4. LLM models
