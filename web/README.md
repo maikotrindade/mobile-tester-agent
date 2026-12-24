@@ -12,16 +12,18 @@ For the full design — pages, state, routing, theming, i18n, dev proxy — see 
 - **Vite 8** + **TypeScript 6.0**
 - **axios** (`POST /run-test`) + native `fetch` (`POST /config`)
 - **Firebase Firestore** — persists user-authored scenarios
-- **mermaid** — renders the architecture diagram on the About page
-- Custom lightweight i18n (English / French) and a `data-theme` light/dark switch
+- **Atkinson Hyperlegible** — self-hosted interface font
+- Custom lightweight i18n (English / French) and light and dark themes that follow the system until you choose
+- WCAG 2.2 AA, checked with **axe-core** in `npm test`. Design rules are in [../DESIGN.md](../DESIGN.md)
 
 ## Routes
 
 | Path | Purpose |
 |---|---|
 | `/` | Author scenarios, list saved ones, run tests |
+| `/reports` | Latest run: result, recording, event timeline |
 | `/settings` | LLM / agent configuration (model, temperature, iterations) |
-| `/about` | System overview + mermaid architecture diagram |
+| `/about` | System overview + architecture diagram |
 
 ## Getting started
 
@@ -30,6 +32,7 @@ npm install
 npm run dev          # http://localhost:5173, proxies /api → :8080
 npm run build        # tsc -b && vite build
 npm run lint         # ESLint over the workspace
+npm test             # Unit and accessibility tests
 npm run preview      # Serve the built bundle locally
 ```
 
@@ -62,11 +65,13 @@ web/
     ├── firebase.ts                  # Firestore init from VITE_FIREBASE_*
     ├── useTheme.ts                  # light/dark hook
     ├── TopNav.tsx / Footer.tsx
+    ├── run/                         # Run state, report polling, verdict parsing
     ├── i18n/                        # translations.ts + LanguageContext
     └── pages/
         ├── home/                    # Scenario CRUD + run
+        ├── reports/                 # Latest report
         ├── settings/                # LLM config (writes to /api/config + localStorage)
-        └── about/                   # Project description + mermaid diagram
+        └── about/                   # Project description + architecture diagram
 ```
 
 ---

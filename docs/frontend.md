@@ -13,10 +13,11 @@ The dashboard is a single-page React app under [web/](../web/) that lets users a
 | Routing | react-router-dom 7 (`BrowserRouter`) |
 | HTTP | axios 1.23 (for `/run-test`); native `fetch` (for `/config`) |
 | Persistence (scenarios) | Firebase 13 — Firestore |
-| Diagrams | mermaid 13 (rendered on the About page) |
+| Fonts | Atkinson Hyperlegible Next + Mono, self-hosted through Fontsource |
 | i18n | Custom lightweight context (English / French) |
-| Styling | CSS Modules per component, plus globals in `App.css` / `index.css` |
-| Theming | `data-theme` attribute on `<html>` + localStorage persistence |
+| Styling | CSS Modules per component, shared controls in `ui.module.css`, tokens in `index.css`. See [DESIGN.md](../DESIGN.md) |
+| Theming | `data-theme` attribute on `<html>`; follows the system until the user chooses |
+| Accessibility | WCAG 2.2 AA; `axe-core` checks in `src/a11y.test.tsx` |
 | Lint | eslint 10 + typescript-eslint + react-hooks/refresh plugins |
 
 Configured in [web/package.json](../web/package.json), [web/vite.config.ts](../web/vite.config.ts), [web/tsconfig.json](../web/tsconfig.json), [web/eslint.config.js](../web/eslint.config.js).
@@ -30,19 +31,22 @@ Defined in [web/src/App.tsx](../web/src/App.tsx) using `react-router-dom`:
 | Path | Component | Purpose |
 |---|---|---|
 | `/` | [Home](../web/src/pages/home/Home.tsx) | Author scenarios, list saved ones, run tests |
+| `/reports` | [Reports](../web/src/pages/reports/Reports.tsx) | Latest run: result, recording, event timeline |
 | `/settings` | [Settings](../web/src/pages/settings/Settings.tsx) | LLM / agent configuration |
-| `/about` | [About](../web/src/pages/about/About.tsx) | System overview + mermaid architecture diagram |
+| `/about` | [About](../web/src/pages/about/About.tsx) | System overview + architecture diagram |
 
-The shell wraps every route in `<LanguageProvider>` → `<BrowserRouter>` → `<TopNav>` / `<main>` / `<Footer>`.
+The shell wraps every route in `<LanguageProvider>` → `<RunProvider>` → `<BrowserRouter>` → `<TopNav>` / `<main>` / `<Footer>`. It also provides the skip link, moves focus to the page heading on navigation, and announces run changes to screen readers.
 
 ```mermaid
 graph LR
     App[App.tsx] --> LP[LanguageProvider]
-    LP --> Router[BrowserRouter]
+    LP --> Run[RunProvider]
+    Run --> Router[BrowserRouter]
     Router --> Nav[TopNav]
     Router --> Main[Routes]
     Router --> Footer[Footer]
     Main --> Home[Home /]
+    Main --> Reports[Reports /reports]
     Main --> Settings[Settings /settings]
     Main --> About[About /about]
 ```
@@ -53,72 +57,45 @@ graph LR
 
 [web/src/pages/home/Home.tsx](../web/src/pages/home/Home.tsx)
 
-### State
+### Files
 
-* `testGoal` — the high-level objective the LLM optimises for
-* `steps[]` — ordered `{ id, description }` items the user adds, edits, removes
-* `scenarios[]` — all scenarios in Firestore (live-subscribed via `onSnapshot`)
-* `currentScenarioId` — which Firestore document is currently being edited
-* `isLoading`, `error`, `success` — UI affordances
-
-### Firestore wiring
-
-```ts
-const scenariosCollection = collection(db, 'testScenarios');
-useEffect(() => {
-  const unsubscribe = onSnapshot(scenariosCollection, (snap) => {
-    setScenarios(snap.docs.map(/* shape into TestScenario */));
-  });
-  return () => unsubscribe();
-}, []);
-```
-
-`db` is the Firestore instance from [web/src/firebase.ts](../web/src/firebase.ts), initialised with Vite env vars `VITE_FIREBASE_*`.
+* `Home.tsx` — page state and validation
+* `scenarios.ts` — every Firestore call
+* `useDraft.ts` — the open scenario and its auto-save
+* `ScenarioList.tsx`, `StepLine.tsx`, `RunBoard.tsx` — the index, the steps, and the run controls
 
 ### Auto-save
 
-An effect on `[testGoal, steps]` upserts to Firestore. New scenarios call `addDoc`; existing ones call `updateDoc(doc(db, 'testScenarios', currentScenarioId), ...)`. A brief `Auto-saved!` toast confirms.
+Edits save 600 ms after the last change, and at once when the user opens another scenario, runs the test or leaves the page. A new scenario gets its Firestore id before the first save, so quick edits cannot create it twice. It is first written as soon as it has a goal or a step, and a failed save offers a retry. The open scenario is kept in memory, so a trip to Settings does not close it.
 
 ### Running a test
 
-`handleRunTest` posts to `/api/run-test`:
+[web/src/run/RunContext.tsx](../web/src/run/RunContext.tsx) owns the run, so it survives navigation. `start()` posts `{ goal, packageName, steps }` to `/api/run-test` with a 3-minute timeout. `packageName` comes from `localStorage` (set in Settings) and is **required**; without it the board links to Settings instead of calling the backend.
 
-```ts
-const packageName = localStorage.getItem('packageName')?.trim();
-if (!packageName) {
-  setError(t('home.errPackageName'));
-  return;
-}
-const payload = {
-  goal: testGoal,
-  packageName,
-  steps: steps.map(s => s.description),
-};
-await axios.post('/api/run-test', payload, {
-  headers: { 'Content-Type': 'application/json' },
-  timeout: 3 * 60_000,
-  withCredentials: false,
-});
-```
-
-`packageName` is read from `localStorage` (populated by the Settings page) and is **required** — there is no hardcoded fallback. If the user hasn't configured it, the Home page surfaces `home.errPackageName` and refuses to call the backend. The 3-minute timeout matches typical full-scenario runtimes. Error handling distinguishes `ECONNABORTED` (timeout), `ERR_NETWORK`, server-with-body, and request-without-response cases — all surfaced via translated strings (see §6).
+The response is the agent's closing summary. [verdicts.ts](../web/src/run/verdicts.ts) reads its `Step N: PASS|FAIL — reason` lines, and each verdict appears on its step. If a step has no verdict, the run is reported as finished without one and the raw summary is shown. Editing or moving a step retires its verdict.
 
 ### Stopping a test
 
-While `isLoading` is true the same button label flips to **Stop Test**, and clicking it calls `handleStopTest` → `POST /api/stop-test`. The backend cancels the running `runAgent` coroutine; the original `/run-test` request then returns `Test stopped by user`, which flips `isLoading` back to false and surfaces the `home.testStopped` toast. The Ktor process stays up, so no settings are lost. See [api.md](api.md#post-stop-test).
+While a run is active the Run button becomes **Stop test**, which calls `POST /api/stop-test`. The original `/run-test` request then returns `Test stopped by user`, which ends the run in the UI. If the report says a run is active that this page is not waiting for (after a reload or the 3-minute timeout), the board and the report offer their own Stop button. See [api.md](api.md#post-stop-test).
+
+### Report polling
+
+`RunProvider` also polls `GET /api/report` (every 5 s, or 2 s during a run). The nav status, the backend status on the run board and the Reports page all read from it. The report status `completed` means the agent finished, so it is shown as *Finished*, not *Passed*.
 
 ---
 
 ## 4. Settings page
 
-[web/src/pages/settings/Settings.tsx](../web/src/pages/settings/Settings.tsx) maintains six settings, all persisted to `localStorage` and (where applicable) pushed to the backend via `POST /api/config`:
+[web/src/pages/settings/Settings.tsx](../web/src/pages/settings/Settings.tsx) keeps its settings in `localStorage` and pushes them to the backend via `POST /api/config`:
 
 | Setting | Default | Sent to backend? |
 |---|---|---|
 | `executorInfoId` | — (must select) | ✅ |
 | `llmTemperature` | `0.2` | ✅ |
 | `maxAgentIterations` | `50` | ✅ |
-| `logTokensConsumption` | `true` | ✅ |
+| `logsEnabled` | `true` | ✅ |
+| `screenshotsEnabled` | `true` | ✅ |
+| `recordingEnabled` | `false` | ✅ |
 | `apiBaseUrl` | `http://localhost:8080` | (frontend only) |
 | `packageName` | — (must be entered by the user) | (frontend only, used by Home when running tests) |
 
@@ -134,28 +111,15 @@ Llama4           → Llama 4
 Grok8BExecutor   → Grok 8B
 ```
 
-To add or remove a model, edit the `<option>`s in [Settings.tsx](../web/src/pages/settings/Settings.tsx) and the matching `when`-branch in [MobileTesterConfigAPI.kt](../src/main/kotlin/server/model/MobileTesterConfigAPI.kt).
+To add or remove a model, edit `MODELS` in [Settings.tsx](../web/src/pages/settings/Settings.tsx) and the matching `when`-branch in [MobileTesterConfigAPI.kt](../src/main/kotlin/server/model/MobileTesterConfigAPI.kt).
 
-`handleSave` writes everything to `localStorage`, then `fetch`-POSTs to `/api/config` and reports success/failure via a translated message.
+`handleSave` validates the form and moves focus to the first invalid field. It then writes everything to `localStorage`, POSTs to `/api/config`, and says whether the backend accepted it.
 
 ---
 
 ## 5. About page — system overview
 
-[web/src/pages/about/About.tsx](../web/src/pages/about/About.tsx) describes the project and renders a Mermaid diagram of the architecture:
-
-```
-graph TD
-    A[Frontend] --> B[Backend API]
-    B --> C[Koog Agent]
-    C --> D[ADB]
-    D --> E[Android Device]
-    C --> G[LLM]
-    C --> H[Reports]
-    H --> A
-```
-
-Mermaid is initialised with a custom `themeVariables` palette per theme. A small effect re-runs `mermaid.run()` whenever `theme` changes, re-rendering with the matching palette.
+[web/src/pages/about/About.tsx](../web/src/pages/about/About.tsx) describes the project and draws the architecture as an ordered list styled in CSS, so it is translated, themed and readable by screen readers.
 
 ---
 
@@ -175,18 +139,18 @@ Switching language is a button in `TopNav` that toggles `en ↔ fr`. The current
 
 [web/src/useTheme.ts](../web/src/useTheme.ts) implements light/dark switching:
 
-* Initial value: `localStorage.theme`, falling back to `prefers-color-scheme`.
-* Effect mirrors `theme` to `<html data-theme="…">` and `localStorage`.
-* `toggleTheme()` flips `light ↔ dark`.
+* A saved choice in `localStorage.theme` wins; otherwise the theme follows `prefers-color-scheme`, including live changes.
+* All components share one store, so a toggle updates every consumer at once.
+* An inline script in `index.html` sets `<html data-theme="…">` before first paint, which prevents a flash of the wrong theme.
 
-Component CSS Modules can then key off `[data-theme="dark"]` selectors.
+Colors are custom properties defined per theme in [index.css](../web/src/index.css). Components use the tokens and rarely need a `[data-theme='dark']` selector.
 
 ---
 
 ## 8. Layout chrome
 
-* **[TopNav](../web/src/TopNav.tsx)** — nav links (Home / Settings / About), GitHub icon, language toggle, theme toggle. Active route gets the `.active` class via `NavLink`'s render-prop.
-* **[Footer](../web/src/Footer.tsx)** — `made with ❤️ by Maiko Trindade` (translated).
+* **[TopNav](../web/src/TopNav.tsx)** — nav links with the last run's status, language toggle, theme toggle. The active route is styled from `aria-current`.
+* **[Footer](../web/src/Footer.tsx)** — author and repository links.
 
 ---
 
@@ -228,17 +192,22 @@ web/
     ├── App.tsx                      # router shell
     ├── App.css / index.css          # globals
     ├── firebase.ts                  # Firestore init from VITE_FIREBASE_*
-    ├── useTheme.ts                  # light/dark hook
-    ├── TopNav.tsx / TopNav.module.css
-    ├── Footer.tsx / Footer.module.css
+    ├── useTheme.ts                  # shared light/dark store
+    ├── usePageTitle.ts
+    ├── ui.module.css                # shared buttons and fields
+    ├── Icon.tsx
+    ├── a11y.test.tsx                # axe + keyboard/focus tests
+    ├── TopNav.tsx / Footer.tsx      # each with a .module.css
+    ├── run/                         # RunProvider, useRun, verdict parsing
     ├── i18n/
     │   ├── translations.ts          # en / fr dictionaries
     │   ├── useLanguage.ts           # context + hook + storage helpers
     │   └── LanguageContext.tsx      # provider + t() impl
     └── pages/
-        ├── home/Home.tsx + .module.css
-        ├── settings/Settings.tsx + .module.css
-        └── about/About.tsx + .module.css
+        ├── home/                    # Home, ScenarioList, StepLine, RunBoard, useDraft, scenarios
+        ├── reports/                 # Reports, Timeline, format
+        ├── settings/
+        └── about/
 ```
 
 ---
