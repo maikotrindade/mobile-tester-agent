@@ -35,6 +35,17 @@ const manifest = {
   screenshotsEnabled: true,
   recordingEnabled: true,
   status: 'completed',
+  outcome: 'FAILED',
+  mode: 'scenario',
+  steps: [
+    { step: 1, text: 'Open the app', verdict: 'PASS', reason: 'home shown' },
+    { step: 2, text: 'Tap Sign in', verdict: 'FAIL', reason: 'button not found' },
+    { step: 3, text: 'Check the profile', verdict: 'MISSING', reason: '' },
+  ],
+  assertions: [{ id: 'stayed-in-app', passed: true, detail: 'never left com.example' }],
+  model: 'test-model',
+  usage: { totalTokens: 12345 },
+  toolCalls: { tap: 2, wait: 1 },
   videoChunks: ['video/1.mp4'],
   events: [
     { index: 1, timestamp: '2026-01-01T10:00:01Z', type: 'tool', toolName: 'tap', args: '{"text":"Sign in"}', result: 'NOT_FOUND: Sign in', resultPrefix: 'NOT_FOUND' },
@@ -151,6 +162,27 @@ describe('a run this page is not waiting for', () => {
     expect(post).toHaveBeenCalledWith('/api/stop-test');
     expect(screen.getAllByRole('alert').map((n) => n.textContent).join()).toMatch(/No test is running/);
     expect(await violations()).toEqual([]);
+  });
+});
+
+describe('the report', () => {
+  it('shows the verdict of every step and assertion, without a run in this session', async () => {
+    await show('/reports');
+    const steps = within(screen.getByRole('region', { name: 'Step results' })).getAllByRole('listitem');
+    expect(steps.map((li) => li.textContent)).toEqual([
+      '1Open the appPassed · home shown',
+      '2Tap Sign inFailed · button not found',
+      '3Check the profileNo verdict',
+    ]);
+    expect(within(screen.getByRole('region', { name: 'Assertions' })).getByText(/never left/)).toBeVisible();
+    expect(screen.getByText('12,345')).toBeVisible();
+    expect(screen.getAllByText('Failed', { exact: true })[0]).toBeVisible();
+  });
+
+  it('does not call a finished run passed when a verdict is missing', async () => {
+    vi.spyOn(axios, 'get').mockResolvedValue({ data: { ...manifest, outcome: 'INCONCLUSIVE' } });
+    await show('/reports');
+    expect(screen.getByText(/gave no verdict for at least one step/)).toBeVisible();
   });
 });
 

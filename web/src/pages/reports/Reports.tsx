@@ -1,18 +1,17 @@
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import styles from './Reports.module.css';
 import ui from '../../ui.module.css';
 import { Icon, type IconName } from '../../Icon';
 import { useLanguage } from '../../i18n/useLanguage';
+import { reportStatus, type ReportStatus } from '../../run/reportStatus';
 import { useRun, type ReportManifest } from '../../run/useRun';
 import { usePageTitle } from '../../usePageTitle';
 import { Findings, Problems } from './Findings';
 import { Timeline } from './Timeline';
 import { fileUrl, formatDuration } from './format';
 
-type Status = ReportManifest['status'] | 'passed';
-
-const statusIcon: Record<Status, IconName> = {
+const statusIcon: Record<ReportStatus, IconName> = {
   running: 'play',
   completed: 'dot',
   passed: 'check',
@@ -20,18 +19,33 @@ const statusIcon: Record<Status, IconName> = {
   stopped: 'stop',
 };
 
+/** One step or assertion. [passed] is null when nothing was concluded about it. */
+function Result({ marker, name, detail, passed }: { marker: ReactNode; name: string; detail: string; passed: boolean | null }) {
+  const { t } = useLanguage();
+  const verdict = passed === null ? undefined : passed ? 'passed' : 'failed';
+  return (
+    <li>
+      <span className={styles.verdictNumber} data-verdict={verdict}>{marker}</span>
+      <span>{name}</span>
+      <span className={styles.verdictResult} data-verdict={verdict}>
+        {passed === null ? t('reports.noVerdict') : (
+          <>
+            <Icon name={passed ? 'check' : 'cross'} size={16} />
+            <span><strong>{passed ? t('home.stepPassed') : t('home.stepFailed')}</strong>{detail && ` · ${detail}`}</span>
+          </>
+        )}
+      </span>
+    </li>
+  );
+}
+
 function ReportBody({ manifest }: { manifest: ReportManifest }) {
   const { t, language } = useLanguage();
   const { run, detachedRun, stopping, stopError, stop } = useRun();
 
-  // Step verdicts live only in this browser session; show them when they belong to this report.
-  const verdictRun =
-    run.phase === 'done' && run.verdicts.size > 0 &&
-    run.request.goal === manifest.scenario && run.request.packageName === manifest.packageName
-      ? run
-      : null;
-  const status: Status =
-    verdictRun?.outcome === 'passed' || verdictRun?.outcome === 'failed' ? verdictRun.outcome : manifest.status;
+  const status = reportStatus(manifest);
+  const toolCalls = Object.values(manifest.toolCalls).reduce((sum, n) => sum + n, 0);
+  const number = (n: number) => n.toLocaleString(language);
 
   const exploring = manifest.mode === 'explore';
   const problems = manifest.problems ?? [];
@@ -52,8 +66,12 @@ function ReportBody({ manifest }: { manifest: ReportManifest }) {
           {manifest.endedAt && (
             <div><dt>{t('reports.duration')}</dt><dd>{formatDuration(manifest.startedAt, manifest.endedAt)}</dd></div>
           )}
+          {manifest.model && <div><dt>{t('reports.model')}</dt><dd><code>{manifest.model}</code></dd></div>}
+          <div><dt>{t('reports.toolCalls')}</dt><dd>{number(toolCalls)}</dd></div>
+          {manifest.usage.totalTokens > 0 && <div><dt>{t('reports.tokens')}</dt><dd>{number(manifest.usage.totalTokens)}</dd></div>}
         </dl>
         {status === 'completed' && !exploring && <p className={ui.help}>{t('reports.finishedNote')}</p>}
+        {manifest.error && <p className={ui.error}><Icon name="alert" />{manifest.error}</p>}
         {(run.phase === 'running' || detachedRun) && (
           <button type="button" className={ui.button} aria-disabled={stopping || undefined} onClick={() => { if (!stopping) void stop(); }}>
             <Icon name="stop" />{stopping ? t('home.stopping') : t('home.stopTest')}
@@ -80,28 +98,27 @@ function ReportBody({ manifest }: { manifest: ReportManifest }) {
       )}
       {exploring && <Findings findings={findings} running={manifest.status === 'running'} />}
 
-      {verdictRun && (
+      {manifest.steps.length > 0 && manifest.status !== 'running' && (
         <section aria-labelledby="verdicts-title">
           <h2 id="verdicts-title">{t('reports.verdicts')}</h2>
           <ol className={styles.verdicts}>
-            {verdictRun.request.steps.map((step, i) => {
-              const verdict = verdictRun.verdicts.get(i + 1);
-              return (
-                <li key={i}>
-                  <span className={styles.verdictNumber} data-verdict={verdict && (verdict.passed ? 'passed' : 'failed')}>{i + 1}</span>
-                  <span>{step}</span>
-                  <span className={styles.verdictResult} data-verdict={verdict && (verdict.passed ? 'passed' : 'failed')}>
-                    {verdict ? (
-                      <>
-                        <Icon name={verdict.passed ? 'check' : 'cross'} size={16} />
-                        <span><strong>{verdict.passed ? t('home.stepPassed') : t('home.stepFailed')}</strong>{verdict.reason && ` · ${verdict.reason}`}</span>
-                      </>
-                    ) : '—'}
-                  </span>
-                </li>
-              );
-            })}
+            {manifest.steps.map((step) => (
+              <Result key={step.step} marker={step.step} name={step.text} detail={step.reason}
+                passed={step.verdict === 'MISSING' ? null : step.verdict === 'PASS'} />
+            ))}
           </ol>
+        </section>
+      )}
+
+      {manifest.assertions.length > 0 && (
+        <section aria-labelledby="assertions-title">
+          <h2 id="assertions-title">{t('reports.assertions')}</h2>
+          <p className={ui.help}>{t('reports.assertionsNote')}</p>
+          <ul className={styles.verdicts}>
+            {manifest.assertions.map((a) => (
+              <Result key={a.id} marker={<Icon name={a.passed ? 'check' : 'cross'} size={16} />} name={a.id} detail={a.detail} passed={a.passed} />
+            ))}
+          </ul>
         </section>
       )}
 

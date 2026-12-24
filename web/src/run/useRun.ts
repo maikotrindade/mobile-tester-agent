@@ -14,6 +14,20 @@ export interface ReportEvent {
   message?: string | null;
 }
 
+export interface StepResult {
+  step: number;
+  text: string;
+  /** `MISSING` when the agent said nothing about the step. */
+  verdict: 'PASS' | 'FAIL' | 'MISSING';
+  reason: string;
+}
+
+export interface AssertionResult {
+  id: string;
+  passed: boolean;
+  detail: string;
+}
+
 /** What backs a finding besides the agent's word, strongest first. Set by the backend. */
 export type Evidence = 'CRASH' | 'MEASURED' | 'TEXT_ON_SCREEN' | 'SCREENSHOT' | 'NONE';
 export type Severity = 'BLOCKER' | 'MAJOR' | 'MINOR' | 'COSMETIC';
@@ -47,6 +61,14 @@ export interface ReportManifest {
   recordingEnabled: boolean;
   /** `completed` means the agent finished, not that every step passed. */
   status: 'running' | 'completed' | 'failed' | 'stopped';
+  /** Null during a run, and for an exploration, which has no steps to pass. */
+  outcome: 'PASSED' | 'FAILED' | 'INCONCLUSIVE' | null;
+  steps: StepResult[];
+  assertions: AssertionResult[];
+  error?: string | null;
+  model?: string | null;
+  usage: { totalTokens: number };
+  toolCalls: Record<string, number>;
   videoChunks: string[];
   events: ReportEvent[];
   /** Missing in reports written by an older backend. */
