@@ -1,5 +1,6 @@
 package agent.reporting
 
+import agent.exploration.Finding
 import agent.model.MobileTesterConfig
 import agent.model.RunOptions
 import agent.tool.mobile.health.AppProblem
@@ -46,6 +47,9 @@ data class ReportManifest(
     var finalOutput: String? = null,
     var error: String? = null,
     val persona: String? = null,
+    /** "scenario" follows given steps, "explore" looks for problems and has no steps or outcome. */
+    val mode: String = "scenario",
+    val findings: MutableList<Finding> = mutableListOf(),
     /** The run was cut short because its actions kept showing the same screens. */
     var stuck: Boolean = false,
     var model: String? = null,
@@ -62,7 +66,7 @@ object ReportRecorder {
     private val homePath: String = dotenv["HOME_PATH"]
         ?: error("HOME_PATH is not set")
 
-    private val json = Json { prettyPrint = true; encodeDefaults = true }
+    private val json = Json { prettyPrint = true; encodeDefaults = true; ignoreUnknownKeys = true }
     private val tsFmt = DateTimeFormatter.ofPattern("HH:mm:ss.SSS").withZone(ZoneId.systemDefault())
     private val isoFmt = DateTimeFormatter.ISO_INSTANT
 
@@ -86,7 +90,8 @@ object ReportRecorder {
         steps: List<String>,
         config: MobileTesterConfig,
         persona: String? = null,
-        options: RunOptions = RunOptions()
+        options: RunOptions = RunOptions(),
+        mode: String = "scenario"
     ) {
         if (rootDir.exists()) rootDir.deleteRecursively()
         rootDir.mkdirs()
@@ -103,6 +108,7 @@ object ReportRecorder {
             packageName = packageName,
             steps = StepVerdicts.parse("", steps),
             persona = persona,
+            mode = mode,
             logsEnabled = config.logsEnabled,
             screenshotsEnabled = config.screenshotsEnabled,
             recordingEnabled = config.recordingEnabled
@@ -156,6 +162,29 @@ object ReportRecorder {
     }
 
     @Synchronized
+    fun findings(): List<Finding> = manifest?.findings.orEmpty().toList()
+
+    /** Returns the number of the finding, or null when no run is in progress. */
+    @Synchronized
+    fun addFinding(create: (Int) -> Finding): Int? {
+        val m = manifest?.takeIf { it.endedAt == null } ?: return null
+        val finding = create(m.findings.size + 1)
+        m.findings.add(finding)
+        if (m.logsEnabled) {
+            logFile.appendText("[${tsFmt.format(Instant.now())}] Finding ${finding.number} — ${finding.severity}: ${redactor.redact(finding.title)}\n")
+        }
+        flush()
+        return finding.number
+    }
+
+    /** The latest report, from disk when this process has not run anything yet. Null when there is none. */
+    @Synchronized
+    fun snapshot(): ReportManifest? {
+        if (!manifestFile.exists()) return null
+        return json.decodeFromString<ReportManifest>(manifestFile.readText())
+    }
+
+    @Synchronized
     fun recordToolCall(call: ToolCall) {
         val m = manifest ?: return
         trace.toolCalls.add(call)
@@ -183,20 +212,21 @@ object ReportRecorder {
         )
     }
 
+    /** Returns the path of the screenshot in the report folder, or null when there is none. */
     @Synchronized
-    fun captureScreenshot(label: String) {
-        val m = manifest ?: return
-        if (!m.screenshotsEnabled) return
+    fun captureScreenshot(label: String): String? {
+        val m = manifest ?: return null
+        if (!m.screenshotsEnabled) return null
         screenshotCounter++
         val padded = screenshotCounter.toString().padStart(4, '0')
         val safeLabel = label.replace(Regex("[^A-Za-z0-9_-]"), "_").take(40)
         val remote = "/sdcard/report-screen-$padded.png"
         val capResult = AdbUtils.runAdb("shell", "screencap", "-p", remote)
-        if (capResult.contains("Error", ignoreCase = true)) return
+        if (capResult.contains("Error", ignoreCase = true)) return null
         val localName = "screenshots/$padded-$safeLabel.png"
         val localFile = File(rootDir, localName)
         val pullResult = AdbUtils.runAdb("pull", remote, localFile.absolutePath)
-        if (pullResult.contains("Error", ignoreCase = true) || !localFile.exists()) return
+        if (pullResult.contains("Error", ignoreCase = true) || !localFile.exists()) return null
 
         m.events.add(
             ReportEvent(
@@ -207,6 +237,7 @@ object ReportRecorder {
             )
         )
         flush()
+        return localName
     }
 
     /** Closes the run. Only the first call counts, so a later, vaguer failure cannot hide the cause. */
@@ -222,7 +253,7 @@ object ReportRecorder {
         m.finalOutput = finalOutput
         m.error = error
         m.steps = StepVerdicts.parse(finalOutput.orEmpty(), m.steps.map { it.text })
-        m.outcome = outcomeOf(status, m.steps)
+        m.outcome = if (m.mode == "explore") null else outcomeOf(status, m.steps)
         val now = Instant.now()
         m.endedAt = isoFmt.format(now)
         m.durationMs = Duration.between(Instant.parse(m.startedAt), now).toMillis()
@@ -249,6 +280,7 @@ object ReportRecorder {
         steps = steps.map { it.copy(text = redactor.redact(it.text), reason = redactor.redact(it.reason)) },
         finalOutput = finalOutput?.let(redactor::redact),
         error = error?.let(redactor::redact),
+        findings = findings.map { it.mapText(redactor::redact) }.toMutableList(),
         problems = problems.map { it.copy(detail = redactor.redact(it.detail)) }.toMutableList(),
         events = events.map { event -> event.copy(message = event.message?.let(redactor::redact)) }.toMutableList()
     )
