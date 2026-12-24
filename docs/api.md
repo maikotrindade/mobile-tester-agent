@@ -19,7 +19,9 @@ Runs a single test scenario on the connected device. **Synchronous** — the res
 | `goal` | string | yes | Human-readable objective of the test |
 | `packageName` | string | yes | Platform-native app identifier — Android package id, iOS bundle id, or the bundle/package of a React Native app (e.g. `com.example.myapp`). Supplied by the caller; the backend has no hardcoded default and rejects the request with `400` if it is blank. |
 | `steps` | string[] | yes | Ordered list of natural-language steps the agent will execute |
+| `assertions` | object[] | no | Checks decided by code, not by the LLM. See [assertions.md](assertions.md) |
 | `secrets` | string[] | no | Values to mask in the report, the logs and the response, such as a test password |
+| `timeoutSeconds` | int | no | Ends the run as failed when the agent works longer than this. No limit by default. An adb command that is under way finishes first |
 | `persona` | string | no | Id of a [persona](#get-personas). The phone is set up for it during the run, then put back |
 
 Text typed into a password-like field, `password: value` pairs, `Authorization` values and URL queries are masked even when they are not listed. **Screenshots and recordings are not masked.**
@@ -240,10 +242,12 @@ Returns the manifest of the latest run as JSON, or `404` when there is none. It 
 | `runId` | string | Identifies the run in [`GET /runs`](#get-runs) |
 | `status` | `running`, `completed`, `failed`, `stopped` | What happened to the agent |
 | `outcome` | `PASSED` | The agent finished and reported every step as passed |
-| | `FAILED` | At least one step failed |
+| | `FAILED` | At least one step or assertion failed |
 | | `INCONCLUSIVE` | A step has no verdict, or the agent did not finish |
 | | `null` | The run is still in progress |
 | `steps` | list | `step`, `text`, `verdict` (`PASS`, `FAIL`, `MISSING`) and `reason` for each step |
+| `assertions` | list | `id`, `type`, `passed`, `detail` and `weight` for each [assertion](assertions.md) |
+| `score` | 0 to 1, or `null` | Weighted share of the assertions that passed |
 | `finalOutput` | string or `null` | The agent's closing summary |
 | `error` | string or `null` | Why the agent failed |
 | `model` | string or `null` | Model that answered the last LLM call |
@@ -265,7 +269,7 @@ Lists past runs, newest first. Each run is kept in its own folder under `$HOME_P
 | `packageName` | Only runs of this app |
 | `limit` | At most this many runs |
 
-Each entry has `runId`, `startedAt`, `mode` (`scenario` or `explore`), `scenario`, `packageName`, `status`, `outcome`, `model`, `durationMs`, `totalTokens`, `toolCalls`, `stepsPassed` and `stepsTotal`.
+Each entry has `runId`, `startedAt`, `mode` (`scenario` or `explore`), `scenario`, `packageName`, `status`, `outcome`, `model`, `durationMs`, `totalTokens`, `toolCalls`, `stepsPassed`, `stepsTotal`, `assertionsPassed`, `assertionsTotal` and `score`.
 
 - `GET /runs/{runId}` returns the full manifest, in the same format as `GET /report`.
 - `GET /runs/{runId}/file?path=…` returns one of its screenshots or recordings.

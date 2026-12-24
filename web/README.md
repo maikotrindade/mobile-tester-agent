@@ -21,6 +21,7 @@ For the full design — pages, state, routing, theming, i18n, dev proxy — see 
 | Path | Purpose |
 |---|---|
 | `/` | Author scenarios, list saved ones, run tests |
+| `/explore` | Let the agent look for problems without steps |
 | `/reports` | Latest run: result, recording, event timeline |
 | `/settings` | LLM / agent configuration (model, temperature, iterations) |
 | `/about` | System overview + architecture diagram |
