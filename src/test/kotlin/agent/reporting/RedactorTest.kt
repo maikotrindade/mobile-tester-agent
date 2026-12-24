@@ -2,6 +2,7 @@ package agent.reporting
 
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 
 class RedactorTest {
 
@@ -48,5 +49,16 @@ class RedactorTest {
     fun `ordinary fields are kept`() {
         val call = ToolCall("inputText", mapOf("fieldSelector" to "shipping address", "text" to "Main St"), "OK: typed 'Main St' into 'shipping address'")
         assertEquals(call, Redactor().redact(call))
+    }
+
+    @Test
+    fun `a secret typed through a screen ref is masked, also in the listed changes`() {
+        fun redact(result: String) = Redactor().redact(
+            ToolCall("inputText", mapOf("fieldSelector" to "@e5", "text" to "1234"), result)
+        )
+        val otp = redact("OK: typed '1234' into 'OTP code'\nChanged on screen:\n~ @e5 [input] \"OTP code\" value=\"1234\" (1,2)")
+        assertFalse("1234" in otp.toString(), otp.toString())
+        val password = redact("OK: typed '1234' into 'Unlock' (password field)")
+        assertFalse("1234" in password.toString(), password.toString())
     }
 }

@@ -22,7 +22,7 @@ val SCENARIO_PROMPT = """
       b) Verify: call verifyElementVisible (or verifyElementNotVisible for transitions) to confirm the
          expected state. Never assume an action worked from its return string alone.
       c) Recover if verify fails:
-           - If NOT_VISIBLE, try swipeUp / swipeDown / wait(500), then verify again.
+           - If NOT_VISIBLE, call waitForElement if it may still load, or scrollUntilVisible if it may be off screen.
            - If NOT_FOUND, vary the selector (try synonyms, case, partial text) or switch selectorType.
            - If AMBIGUOUS, nothing was tapped: retry with the listed position that fits the step.
            - If the app is gone or the launcher shows up, call checkAppHealth. A crash is a FAIL.
@@ -37,7 +37,7 @@ val SCENARIO_PROMPT = """
 
     TOOL RESULT CONVENTION:
       Every tool returns a string starting with one of: OK | TAPPED | VISIBLE | NOT_VISIBLE |
-      NOT_FOUND | AMBIGUOUS | ERROR. Parse this prefix to decide next action.
+      NOT_FOUND | AMBIGUOUS | TIMEOUT | ERROR. Parse this prefix to decide next action.
 
     CHANGES AFTER AN ACTION:
       Every action also returns what changed on screen since it was last read:
@@ -51,8 +51,8 @@ val SCENARIO_PROMPT = """
       mark the current step and every remaining step that needs an action as FAIL, then summarise.
 
     TIMING:
-      Call wait(300..1500) after navigation, app launch, or animations. Never tap blind right after
-      a screen transition.
+      Actions already wait for the screen to settle. When content loads after that (network, spinner),
+      call waitForElement for the text you expect, not wait(ms). Never tap blind right after a screen transition.
 
     SCREENSHOTS:
       Take a screenshot at the end of each step for evidence, and on any FAIL. Do not screenshot
