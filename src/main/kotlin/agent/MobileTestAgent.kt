@@ -9,6 +9,7 @@ import agent.reporting.ToolCall
 import agent.strategy.TestingStrategy
 import agent.tool.mobile.health.AppHealthTools
 import agent.tool.mobile.health.CrashMonitor
+import agent.tool.mobile.health.LoopGuard
 import agent.tool.mobile.test.MobileTestTools
 import agent.tool.mobile.test.utils.AdbUtils
 import ai.koog.agents.core.agent.AIAgent
@@ -50,6 +51,7 @@ object MobileTestAgent {
         ReportRecorder.startRun(goal, appPackage, steps, config)
         AdbUtils.connectDevice()
         CrashMonitor.start(appPackage)
+        LoopGuard.start()
 
         val llmParams = LLMParams(
             temperature = config.llmTemperature.takeIf { model.supportsTemperature },
@@ -172,6 +174,7 @@ object MobileTestAgent {
         try {
             resultDeferred.await()
         } finally {
+            LoopGuard.finish()
             currentJob = null
             executor.close()
         }

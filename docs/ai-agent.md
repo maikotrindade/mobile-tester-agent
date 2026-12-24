@@ -104,6 +104,15 @@ OK | TAPPED | VISIBLE | NOT_VISIBLE | NOT_FOUND | AMBIGUOUS | ERROR | TIMEOUT
 
 The model parses this prefix to decide its next action. This is a deliberate choice — see [architecture.md §5](architecture.md#5-why-this-shape).
 
+### Loop guard
+
+An agent that goes round in circles spends tokens until `maxAgentIterations`. [LoopGuard](../src/main/kotlin/agent/tool/mobile/health/LoopGuard.kt) compares the screen after each action with every screen of the run, leaving out the status bar:
+
+* After **6** actions in a row with nothing new, one action is refused with a `LOOP` error.
+* After **12**, every action is refused with a `STOP` error, and the report manifest gets `stuck: true`.
+
+Reading the screen is never refused, and reading it many times without acting does not count.
+
 ### Anti-patterns called out explicitly
 
 * Don't call `startTestingScenario` more than once.

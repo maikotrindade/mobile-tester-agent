@@ -3,6 +3,7 @@ package agent.reporting
 import agent.model.MobileTesterConfig
 import agent.tool.mobile.health.AppProblem
 import agent.tool.mobile.health.CrashMonitor
+import agent.tool.mobile.health.LoopGuard
 import agent.tool.mobile.test.utils.AdbUtils
 import io.github.cdimascio.dotenv.dotenv
 import kotlinx.serialization.Serializable
@@ -43,6 +44,8 @@ data class ReportManifest(
     var steps: List<StepVerdict> = emptyList(),
     var finalOutput: String? = null,
     var error: String? = null,
+    /** The run was cut short because its actions kept showing the same screens. */
+    var stuck: Boolean = false,
     var model: String? = null,
     var durationMs: Long? = null,
     var usage: TokenUsage = TokenUsage(),
@@ -202,6 +205,7 @@ object ReportRecorder {
         videoChunker?.stop()
         videoChunker = null
         recordProblems(CrashMonitor.all())
+        m.stuck = LoopGuard.stopped
         m.status = status
         m.finalOutput = finalOutput
         m.error = error
