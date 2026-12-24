@@ -1,6 +1,8 @@
 package agent.reporting
 
 import agent.model.MobileTesterConfig
+import agent.tool.mobile.health.AppProblem
+import agent.tool.mobile.health.CrashMonitor
 import agent.tool.mobile.test.utils.AdbUtils
 import io.github.cdimascio.dotenv.dotenv
 import kotlinx.serialization.Serializable
@@ -15,7 +17,7 @@ import java.time.format.DateTimeFormatter
 data class ReportEvent(
     val index: Int,
     val timestamp: String,
-    val type: String, // "tool" | "screenshot" | "log"
+    val type: String, // "tool" | "screenshot" | "log" | "crash"
     val toolName: String? = null,
     val args: String? = null,
     val result: String? = null,
@@ -39,7 +41,8 @@ data class ReportManifest(
     var finalOutput: String? = null,
     var error: String? = null,
     val videoChunks: MutableList<String> = mutableListOf(),
-    val events: MutableList<ReportEvent> = mutableListOf()
+    val events: MutableList<ReportEvent> = mutableListOf(),
+    val problems: MutableList<AppProblem> = mutableListOf()
 )
 
 object ReportRecorder {
@@ -122,6 +125,29 @@ object ReportRecorder {
         flush()
     }
 
+    /** Crashes and ANRs are kept even when logs are off: they are results, not logs. */
+    @Synchronized
+    fun recordProblems(problems: List<AppProblem>) {
+        val m = manifest ?: return
+        val fresh = problems.filter { it !in m.problems }
+        if (fresh.isEmpty()) return
+        val now = Instant.now()
+        fresh.forEach { problem ->
+            m.problems.add(problem)
+            m.events.add(
+                ReportEvent(
+                    index = ++eventCounter,
+                    timestamp = isoFmt.format(now),
+                    type = "crash",
+                    resultPrefix = "ERROR",
+                    message = "${problem.kind}: ${problem.detail}"
+                )
+            )
+            if (m.logsEnabled) logFile.appendText("[${tsFmt.format(now)}] App problem — ${problem.kind}: ${problem.detail}\n")
+        }
+        flush()
+    }
+
     @Synchronized
     fun captureScreenshot(label: String) {
         val m = manifest ?: return
@@ -155,6 +181,7 @@ object ReportRecorder {
         if (m.endedAt != null) return
         videoChunker?.stop()
         videoChunker = null
+        recordProblems(CrashMonitor.all())
         m.status = status
         m.finalOutput = finalOutput
         m.error = error
