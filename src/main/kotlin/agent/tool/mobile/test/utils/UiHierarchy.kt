@@ -31,6 +31,7 @@ data class UiNode(
     val cx: Int get() = (left + right) / 2
     val cy: Int get() = (top + bottom) / 2
     val hasArea: Boolean get() = right > left && bottom > top
+    val isInput: Boolean get() = className.endsWith("EditText") || className.contains("AutoComplete")
 }
 
 object UiHierarchy {

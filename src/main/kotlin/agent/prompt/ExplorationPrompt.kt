@@ -36,8 +36,8 @@ val EXPLORATION_PROMPT = """
       observed, not what you guess. A limit of your own tools is not a bug of the app.
 
     SELECTORS:
-      Prefer tap by resource-id, then content-desc, then text. Use tapByCoordinates(cx,cy) from
-      perceiveScreen only for elements with no name.
+      Tap the ref of the line you picked: tap("@e5"). A ref is exact, and works for elements with no name.
+      Each action returns what changed: + new, ~ new value or state, - gone. The refs in it are current.
 
     TOOL RESULT CONVENTION:
       Every tool returns a string starting with one of: OK | TAPPED | VISIBLE | NOT_VISIBLE |

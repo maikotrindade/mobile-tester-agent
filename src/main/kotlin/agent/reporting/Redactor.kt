@@ -21,13 +21,13 @@ class Redactor(secrets: Collection<String> = emptyList()) {
     fun redact(call: ToolCall): ToolCall {
         val typed = call.args["text"].orEmpty()
         val isSecret = call.name == "inputText" && typed.isNotBlank() &&
-                SECRET_FIELD.containsMatchIn(call.args["fieldSelector"].orEmpty())
+                SECRET_FIELD.containsMatchIn(call.args["fieldSelector"].orEmpty() + ' ' + call.result.substringAfter("' into '", ""))
         // Short values are common words or digits: masking them everywhere would ruin the report.
         if (isSecret && typed.length >= MIN_LEARNED_LENGTH && typed !in known) {
             known = (known + typed).sortedByDescending { it.length }
         }
         val args = if (isSecret) call.args + ("text" to MASK) else call.args
-        val result = if (isSecret) call.result.replace("'$typed'", "'$MASK'") else call.result
+        val result = if (isSecret) call.result.replace("'$typed'", "'$MASK'").replace("\"$typed\"", "\"$MASK\"") else call.result
         return call.copy(args = args.mapValues { redact(it.value) }, result = redact(result))
     }
 

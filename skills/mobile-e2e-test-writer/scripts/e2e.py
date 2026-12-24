@@ -304,8 +304,6 @@ def cmd_doctor(args):
         report("device", True, device())
         if args.package:
             report("app", is_installed(args.package), args.package)
-        ime = adb("shell", "settings", "get", "secure", "show_ime_with_hard_keyboard")
-        print(f"info show_ime_with_hard_keyboard={ime} (on an emulator it should be 1, see the skill)")
         nodes, _ = read_screen()
         report("screen", True, f"{len(nodes)} useful nodes")
     except InfraError as e:

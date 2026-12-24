@@ -410,3 +410,87 @@ button.eventHead:hover {
     border: 1px solid CanvasText;
   }
 }
+
+/* Findings and logged problems */
+.exports {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem 1.5rem;
+}
+
+.stuck {
+  display: flex;
+  gap: 0.375rem;
+  padding: 0.25rem 0.625rem;
+  border-radius: var(--radius);
+  background: var(--warn-soft);
+  color: var(--warn);
+}
+
+.stuck svg,
+.problems svg {
+  margin-top: 0.25em;
+}
+
+.problems,
+.findings {
+  margin-top: 0.75rem;
+  border-top: 4px solid var(--line);
+}
+
+.problems li {
+  display: flex;
+  gap: 0.375rem;
+  padding: 0.75rem 0;
+  border-bottom: 1px solid var(--rule);
+  color: var(--bad);
+  overflow-wrap: anywhere;
+}
+
+.findings > li {
+  display: grid;
+  gap: 0.5rem;
+  justify-items: start;
+  padding: 1rem 0;
+  border-bottom: 1px solid var(--rule);
+  overflow-wrap: anywhere;
+}
+
+.severity {
+  padding: 0.125rem 0.5rem;
+  border-radius: var(--radius);
+  background: var(--hover);
+  font-weight: 700;
+}
+
+.severity[data-severity='BLOCKER'],
+.severity[data-severity='MAJOR'] {
+  background: var(--bad-soft);
+  color: var(--bad);
+}
+
+.severity[data-severity='MINOR'] {
+  background: var(--warn-soft);
+  color: var(--warn);
+}
+
+.findingFacts {
+  display: grid;
+  gap: 0.5rem;
+  max-width: 65ch;
+}
+
+.findingFacts dt {
+  color: var(--muted);
+  font-size: 0.9375rem;
+}
+
+.findingFacts dd {
+  white-space: pre-line;
+}
+
+.agentSummary {
+  max-width: 65ch;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
