@@ -27,6 +27,8 @@ vi.mock('./pages/home/scenarios', () => ({
 }));
 
 const manifest = {
+  runId: '20260101-100000-000',
+  durationMs: 60_000,
   startedAt: '2026-01-01T10:00:00Z',
   endedAt: '2026-01-01T10:01:00Z',
   scenario: 'Sign in works',
@@ -35,12 +37,35 @@ const manifest = {
   screenshotsEnabled: true,
   recordingEnabled: true,
   status: 'completed',
+  outcome: 'FAILED',
+  mode: 'scenario',
+  steps: [
+    { step: 1, text: 'Open the app', verdict: 'PASS', reason: 'home shown' },
+    { step: 2, text: 'Tap Sign in', verdict: 'FAIL', reason: 'button not found' },
+    { step: 3, text: 'Check the profile', verdict: 'MISSING', reason: '' },
+  ],
+  assertions: [{ id: 'stayed-in-app', passed: true, detail: 'never left com.example' }],
+  model: 'test-model',
+  usage: { totalTokens: 12345 },
+  toolCalls: { tap: 2, wait: 1 },
   videoChunks: ['video/1.mp4'],
   events: [
     { index: 1, timestamp: '2026-01-01T10:00:01Z', type: 'tool', toolName: 'tap', args: '{"text":"Sign in"}', result: 'NOT_FOUND: Sign in', resultPrefix: 'NOT_FOUND' },
     { index: 2, timestamp: '2026-01-01T10:00:02Z', type: 'screenshot', screenshotPath: 'screenshots/1.png' },
   ],
 };
+
+const summary = { ...manifest, stepsPassed: 1, stepsTotal: 3, assertionsPassed: 1, assertionsTotal: 1 };
+const history = [summary, { ...summary, runId: '20251231-100000-000', scenario: 'Search works', outcome: 'PASSED', stepsPassed: 3 }];
+
+/** Answers like the backend: the latest report, the list of runs, or one of them. */
+const serve = (latest: object = manifest) => vi.spyOn(axios, 'get').mockImplementation(async (url) => {
+  if (url === '/api/report') return { data: latest };
+  if (url === '/api/runs') return { data: history };
+  const run = history.find((r) => url === `/api/runs/${r.runId}`);
+  if (run) return { data: { ...manifest, ...run } };
+  throw Object.assign(new Error('missing'), { isAxiosError: true, response: { status: 404 } });
+});
 
 const catalog = {
   providers: [
@@ -54,6 +79,10 @@ const catalog = {
   ],
   aliases: { Opus47: 'anthropic:claude-opus-4-7' },
 };
+
+const personas = [
+  { id: 'large-text', name: 'Rosa', profile: 'Low vision', goal: 'Read every screen' },
+];
 
 async function show(route: string) {
   await act(async () => {
@@ -79,12 +108,12 @@ beforeEach(() => {
   document.title = 'Mobile Tester';
   window.scrollTo = vi.fn();
   vi.restoreAllMocks();
-  vi.spyOn(axios, 'get').mockResolvedValue({ data: manifest });
-  vi.spyOn(globalThis, 'fetch').mockImplementation(async () => Response.json(catalog));
+  serve();
+  vi.spyOn(globalThis, 'fetch').mockImplementation(async (url) => Response.json(url === '/api/personas' ? personas : catalog));
 });
 
 describe.each(['en', 'fr'])('accessibility (%s)', (language) => {
-  it.each(['/', '/reports', '/settings', '/about', '/missing'])('%s has no axe violations', async (route) => {
+  it.each(['/', '/explore', '/reports', '/reports/20251231-100000-000', '/reports/gone', '/settings', '/about', '/missing'])('%s has no axe violations', async (route) => {
     localStorage.setItem('language', language);
     await show(route);
     expect(await violations()).toEqual([]);
@@ -134,7 +163,7 @@ describe('running a scenario', () => {
 
 describe('a run this page is not waiting for', () => {
   beforeEach(() => {
-    vi.spyOn(axios, 'get').mockResolvedValue({ data: { ...manifest, status: 'running', endedAt: null } });
+    serve({ ...manifest, status: 'running', outcome: null, endedAt: null, durationMs: null });
   });
 
   it.each(['/', '/reports'])('can be stopped from %s, and a failed stop is explained', async (route) => {
@@ -146,6 +175,108 @@ describe('a run this page is not waiting for', () => {
     await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Stop test' })); });
     expect(post).toHaveBeenCalledWith('/api/stop-test');
     expect(screen.getAllByRole('alert').map((n) => n.textContent).join()).toMatch(/No test is running/);
+    expect(await violations()).toEqual([]);
+  });
+});
+
+describe('the report', () => {
+  it('shows the verdict of every step and assertion, without a run in this session', async () => {
+    await show('/reports');
+    const steps = within(screen.getByRole('region', { name: 'Step results' })).getAllByRole('listitem');
+    expect(steps.map((li) => li.textContent)).toEqual([
+      '1Open the appPassed · home shown',
+      '2Tap Sign inFailed · button not found',
+      '3Check the profileNo verdict',
+    ]);
+    expect(within(screen.getByRole('region', { name: 'Assertions' })).getByText(/never left/)).toBeVisible();
+    expect(screen.getByText('12,345')).toBeVisible();
+    expect(screen.getAllByText('Failed', { exact: true })[0]).toBeVisible();
+  });
+
+  it('does not call a finished run passed when a verdict is missing', async () => {
+    serve({ ...manifest, outcome: 'INCONCLUSIVE' });
+    await show('/reports');
+    expect(screen.getByText(/gave no verdict for at least one step/)).toBeVisible();
+  });
+});
+
+describe('the run history', () => {
+  it('opens an earlier run with its own evidence', async () => {
+    await show('/reports');
+    const runs = within(screen.getByRole('region', { name: 'Runs' }));
+    expect(runs.getByText('2 of 4 checks passed')).toBeVisible();
+    expect(runs.getAllByRole('link')[0]).toHaveAttribute('aria-current', 'page');
+    await act(async () => { fireEvent.click(runs.getByRole('link', { name: /^Search works/ })); });
+    expect(screen.getByRole('heading', { level: 1, name: 'Run report' })).toHaveFocus();
+    expect(screen.getByAltText(/Device screen/)).toHaveAttribute('src', '/api/runs/20251231-100000-000/file?path=screenshots%2F1.png');
+  });
+
+  it('says so when a run is no longer kept', async () => {
+    await show('/reports/gone');
+    expect(screen.getByText(/no longer kept/)).toBeVisible();
+  });
+});
+
+describe('exploring an app', () => {
+  const explore = () => act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Explore' })); });
+
+  it('needs a goal or a persona', async () => {
+    localStorage.setItem('packageName', 'com.example');
+    const post = vi.spyOn(axios, 'post');
+    await show('/explore');
+    await explore();
+    const goal = screen.getByRole('textbox', { name: 'Goal' });
+    expect(goal).toHaveFocus();
+    expect(goal).toBeInvalid();
+    expect(post).not.toHaveBeenCalled();
+    expect(await violations()).toEqual([]);
+  });
+
+  it('sends the persona and reports findings without calling the run passed', async () => {
+    localStorage.setItem('packageName', 'com.example');
+    const post = vi.spyOn(axios, 'post').mockResolvedValue({
+      data: { status: 'completed', summary: 'Goal: REACHED', stuck: false, findings: [], problems: [] },
+    });
+    await show('/explore');
+    fireEvent.change(screen.getByRole('combobox', { name: 'Persona' }), { target: { value: 'large-text' } });
+    await explore();
+    expect(post).toHaveBeenCalledWith(
+      '/api/explore',
+      { goal: 'Read every screen', packageName: 'com.example', persona: 'large-text', maxActions: 30 },
+      { timeout: 1_200_000 },
+    );
+    expect(screen.getAllByText(/no problem reported/).length).toBeGreaterThan(0);
+    expect(screen.queryByText(/Passed/)).toBeNull();
+    expect(await violations()).toEqual([]);
+  });
+
+  it('runs a scenario as the persona chosen before', async () => {
+    localStorage.setItem('packageName', 'com.example');
+    localStorage.setItem('persona', 'large-text');
+    const post = vi.spyOn(axios, 'post').mockResolvedValue({ data: 'Step 1: PASS\nStep 2: PASS' });
+    await show('/');
+    fireEvent.click(screen.getByRole('button', { name: /^Sign in works/ }));
+    await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Run test' })); });
+    expect(post.mock.calls[0][1]).toMatchObject({ persona: 'large-text' });
+  });
+});
+
+describe('an exploratory report', () => {
+  it('lists findings worst first, with crashes and exports', async () => {
+    const finding = {
+      number: 1, title: 'Label is cut', severity: 'MINOR', screen: 'Home', stepsToReproduce: '1. Open',
+      actual: 'Cut', expected: 'Whole', evidence: 'SCREENSHOT', screenshotPath: 'screenshots/1.png',
+    };
+    serve({
+      ...manifest, mode: 'explore', persona: 'large-text', stuck: true, finalOutput: 'Goal: REACHED',
+      findings: [finding, { ...finding, number: 2, title: 'Save crashes', severity: 'BLOCKER', evidence: 'CRASH' }],
+      problems: [{ kind: 'crash', id: 'crash-1', detail: 'boom' }],
+    });
+    await show('/reports');
+    const list = screen.getByRole('region', { name: 'Findings (2)' });
+    expect(within(list).getAllByRole('heading', { level: 3 }).map((h) => h.textContent)).toEqual(['Save crashes', 'Label is cut']);
+    expect(screen.getByRole('region', { name: 'Crashes and freezes' })).toHaveTextContent('The app crashed boom');
+    expect(screen.getByRole('link', { name: 'Download as a Maestro flow' })).toHaveAttribute('href', '/api/runs/20260101-100000-000/flow');
     expect(await violations()).toEqual([]);
   });
 });

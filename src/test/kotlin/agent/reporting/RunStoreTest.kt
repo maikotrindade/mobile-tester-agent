@@ -63,6 +63,15 @@ class RunStoreTest {
         val run = store.find(id)!!
         assertEquals("failed", run.status)
         assertEquals("The backend stopped during this run", run.error)
+        assertEquals(Outcome.INCONCLUSIVE, run.outcome)
+    }
+
+    @Test
+    fun `an interrupted exploration still has no outcome`() {
+        val open = manifest(store.create().name, status = "running").copy(mode = "explore", outcome = null)
+        File(root, "${open.runId}/${RunStore.MANIFEST}").writeText(RunStore.PRETTY.encodeToString(ReportManifest.serializer(), open))
+        store.closeInterrupted()
+        assertNull(store.find(open.runId)!!.outcome)
     }
 }
 

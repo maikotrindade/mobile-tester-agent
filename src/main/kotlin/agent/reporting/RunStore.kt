@@ -22,7 +22,10 @@ data class RunSummary(
     val totalTokens: Int,
     val toolCalls: Int,
     val stepsPassed: Int,
-    val stepsTotal: Int
+    val stepsTotal: Int,
+    val assertionsPassed: Int,
+    val assertionsTotal: Int,
+    val score: Double?
 )
 
 fun ReportManifest.summary() = RunSummary(
@@ -38,7 +41,10 @@ fun ReportManifest.summary() = RunSummary(
     totalTokens = usage.totalTokens,
     toolCalls = toolCalls.values.sum(),
     stepsPassed = steps.count { it.verdict == Verdict.PASS },
-    stepsTotal = steps.size
+    stepsTotal = steps.size,
+    assertionsPassed = assertions.count { it.passed },
+    assertionsTotal = assertions.size,
+    score = score
 )
 
 /** Keeps every run in its own folder, `<root>/<runId>/`. Ids are UTC timestamps, so they sort by age. */
@@ -65,7 +71,7 @@ class RunStore(private val root: File) {
     fun closeInterrupted() {
         list().filter { it.status == "running" }.forEach {
             it.status = "failed"
-            it.outcome = Outcome.INCONCLUSIVE
+            if (it.mode != "explore") it.outcome = Outcome.INCONCLUSIVE
             it.error = "The backend stopped during this run"
             File(root, "${it.runId}/$MANIFEST").writeText(PRETTY.encodeToString(ReportManifest.serializer(), it))
         }

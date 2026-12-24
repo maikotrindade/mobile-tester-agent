@@ -1,5 +1,10 @@
 package agent.reporting
 
+import agent.assertion.Assertion
+import agent.assertion.AssertionResult
+import agent.assertion.Assertions
+import agent.assertion.Evidence
+import agent.assertion.FinalScreen
 import agent.exploration.Finding
 import agent.model.MobileTesterConfig
 import agent.model.RunOptions
@@ -43,6 +48,9 @@ data class ReportManifest(
     var status: String = "running",
     var outcome: Outcome? = null,
     var steps: List<StepVerdict> = emptyList(),
+    var assertions: List<AssertionResult> = emptyList(),
+    /** Weighted share of the assertions that passed, 0 to 1. */
+    var score: Double? = null,
     var finalOutput: String? = null,
     var error: String? = null,
     val persona: String? = null,
@@ -81,6 +89,7 @@ object ReportRecorder {
 
     @Volatile private var manifest: ReportManifest? = null
     private var trace = RunTrace()
+    private var assertions: List<Assertion> = emptyList()
     @Volatile private var redactor = Redactor()
     @Volatile private var eventCounter: Int = 0
     @Volatile private var screenshotCounter: Int = 0
@@ -103,6 +112,7 @@ object ReportRecorder {
 
         trace = RunTrace()
         redactor = Redactor(options.secrets)
+        assertions = options.assertions
         eventCounter = 0
         screenshotCounter = 0
         manifest = ReportManifest(
@@ -189,6 +199,7 @@ object ReportRecorder {
     fun recordToolCall(call: ToolCall) {
         val m = manifest ?: return
         trace.toolCalls.add(call)
+        if (Assertions.needForeground(assertions)) AdbUtils.foregroundPackage()?.let(trace.foreground::add)
         m.toolCalls = trace.toolCounts()
         if (m.logsEnabled) logToolCall(m, redactor.redact(call))
         flush()
@@ -254,7 +265,9 @@ object ReportRecorder {
         m.finalOutput = finalOutput
         m.error = error
         m.steps = StepVerdicts.parse(finalOutput.orEmpty(), m.steps.map { it.text })
-        m.outcome = if (m.mode == "explore") null else outcomeOf(status, m.steps)
+        m.assertions = checkAssertions(m, finalOutput)
+        m.score = Assertions.score(m.assertions)
+        m.outcome = if (m.mode == "explore") null else outcomeOf(status, m.steps, m.assertions)
         val now = Instant.now()
         m.endedAt = isoFmt.format(now)
         m.durationMs = Duration.between(Instant.parse(m.startedAt), now).toMillis()
@@ -262,6 +275,19 @@ object ReportRecorder {
             logFile.appendText("[${tsFmt.format(Instant.now())}] Run ended — status=$status outcome=${m.outcome}\n")
         }
         flush()
+    }
+
+    /** Works on the raw trace: masked values would hide what the assertions look for. */
+    private fun checkAssertions(m: ReportManifest, finalOutput: String?): List<AssertionResult> {
+        val evidence = Evidence(
+            packageName = m.packageName,
+            toolCalls = trace.toolCalls,
+            totalTokens = trace.usage.totalTokens,
+            finalOutput = finalOutput,
+            screen = if (Assertions.needScreen(assertions)) FinalScreen.read() else null,
+            foreground = trace.foreground
+        )
+        return Assertions.evaluate(assertions, evidence)
     }
 
     private fun flush() {
@@ -279,6 +305,7 @@ object ReportRecorder {
     private fun ReportManifest.redacted() = copy(
         scenario = redactor.redact(scenario),
         steps = steps.map { it.copy(text = redactor.redact(it.text), reason = redactor.redact(it.reason)) },
+        assertions = assertions.map { it.copy(detail = redactor.redact(it.detail)) },
         finalOutput = finalOutput?.let(redactor::redact),
         error = error?.let(redactor::redact),
         findings = findings.map { it.mapText(redactor::redact) }.toMutableList(),
