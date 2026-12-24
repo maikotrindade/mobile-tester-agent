@@ -6,6 +6,10 @@ object UiAutomatorUtils {
 
     private const val DUMP_PATH = "/sdcard/window_dump.xml"
 
+    private const val SLOW_SCREEN_MS = 700L
+    private const val MAX_DIFF_CHARS = 2500
+    private const val CHANGES_UNKNOWN = "The screen could not be read afterwards. Call perceiveScreen."
+
     const val SCREEN_UNREADABLE = "ERROR: could not read the screen — wait(1000) and try again"
 
     private val NOISE_ATTRS = Regex(
@@ -66,6 +70,21 @@ object UiAutomatorUtils {
     /** The current screen with refs, or null when it could not be read. */
     fun readElements(): List<ScreenElement>? = readScreen()?.let { refs.update(ScreenSnapshot.of(it)) }
 
+    /**
+     * Appends what [result]'s action changed on screen, compared with the last time it was read.
+     * Reading waits for the screen to go idle. A screen that has not changed yet gets a second look.
+     */
+    fun withChanges(result: String): String {
+        if (!result.startsWith("OK") && !result.startsWith("TAPPED")) return result
+        val before = refs.current
+        var diff = ScreenDiff.between(before, readElements() ?: return "$result\n$CHANGES_UNKNOWN")
+        if (diff.isEmpty) {
+            Thread.sleep(SLOW_SCREEN_MS)
+            diff = ScreenDiff.between(before, readElements() ?: return "$result\n$CHANGES_UNKNOWN")
+        }
+        return if (diff.isEmpty) "$result\nNo visible change." else "$result\nChanged on screen:\n${diff.render(MAX_DIFF_CHARS)}"
+    }
+
     private fun findRef(ref: String): TargetLookup {
         val number = REF_RE.matchEntire(ref)!!.groupValues[1].toInt()
         val elements = readElements() ?: return TargetLookup.Problem(SCREEN_UNREADABLE)
@@ -78,6 +97,7 @@ object UiAutomatorUtils {
     fun findTarget(text: String, selectorType: String = "any", position: Int = -1): TargetLookup {
         if (REF_RE.matches(text)) return findRef(text)
         val nodes = readScreen() ?: return TargetLookup.Problem(SCREEN_UNREADABLE)
+        refs.update(ScreenSnapshot.of(nodes))
         return chooseTarget(nodes, text, selectorType, position)
     }
 

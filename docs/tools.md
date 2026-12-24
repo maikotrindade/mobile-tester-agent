@@ -28,6 +28,20 @@ Every tool returns a `String` that begins with one of these tokens:
 
 The LLM is instructed (in the [system prompt](ai-agent.md#system-prompt)) to pattern-match this prefix to decide its next move. Tool authors **must** preserve this convention.
 
+### What an action returns
+
+Tools that act on the screen (`startTestingScenario`, `tap`, `tapByCoordinates`, `inputText`, `goBack`, the swipes and scrolls, `launchAppByPackage`) append what changed since the screen was last read:
+
+```
+TAPPED: (540,2232) on 'Create Post'
+Changed on screen:
++ @e24 [input] "Description" (540,1220)
++ @e25 [button] "Create Post" (540,1990)
+- 14 gone: 'Your story', 'Alice Johnson', …
+```
+
+`+` is new, `~` has a new value or state, `-` is gone. The refs are current, so the agent can act on them without another `perceiveScreen`. When nothing changed, the tool looks once more after 700 ms, then returns `No visible change.`, which after a swipe means the end of the list. New action tools should wrap their result in `UiAutomatorUtils.withChanges(...)`.
+
 ---
 
 ## 2. `MobileTestTools` — the catalog

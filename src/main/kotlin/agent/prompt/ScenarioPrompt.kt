@@ -39,6 +39,12 @@ val SCENARIO_PROMPT = """
       Every tool returns a string starting with one of: OK | TAPPED | VISIBLE | NOT_VISIBLE |
       NOT_FOUND | AMBIGUOUS | ERROR. Parse this prefix to decide next action.
 
+    CHANGES AFTER AN ACTION:
+      Every action also returns what changed on screen since it was last read:
+        + new element    ~ same element, new value or state    - elements that are gone
+      The refs in it are current, so act on them without calling perceiveScreen again.
+      "No visible change" after a tap means it did nothing you can see; after a swipe, that you reached the end.
+
     LOOP AND STOP:
       An ERROR that contains LOOP means recent actions changed nothing: that action was not performed,
       so try something different. An ERROR that contains STOP means no more actions are possible:
