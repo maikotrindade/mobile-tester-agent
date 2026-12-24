@@ -61,28 +61,42 @@ object UiAutomatorUtils {
             UiHierarchy.find(nodes, text, selectorType).map { UiMatchResult(it.value, it.node.cx, it.node.cy) }
         }
 
-    fun tapByText(matches: List<UiMatchResult>, position: Int): String {
-        if (matches.isEmpty()) return "NOT_FOUND: no UI elements to tap"
-        if (position !in matches.indices) {
-            return "ERROR: position $position out of bounds (${matches.size} matches)"
-        }
-        val m = matches[position]
-        val tapResult = AdbUtils.runAdb("shell", "input", "tap", m.cx.toString(), m.cy.toString())
+    /** Finds the one element an action should hit, or returns a [TargetLookup.Problem] to hand to the agent. */
+    fun findTarget(text: String, selectorType: String = "any", position: Int = -1): TargetLookup {
+        val nodes = readScreen() ?: return TargetLookup.Problem(SCREEN_UNREADABLE)
+        return chooseTarget(nodes, text, selectorType, position)
+    }
+
+    fun chooseTarget(nodes: List<UiNode>, text: String, selectorType: String, position: Int): TargetLookup {
+        val matches = UiHierarchy.pressTargets(nodes, UiHierarchy.find(nodes, text, selectorType))
         return when {
-            tapResult.isBlank() || tapResult == "\n" -> "TAPPED: (${m.cx},${m.cy})"
-            tapResult.contains("Error") -> "ERROR: tap failed: $tapResult"
-            else -> "TAPPED: (${m.cx},${m.cy}) output=$tapResult"
+            matches.isEmpty() ->
+                TargetLookup.Problem("NOT_FOUND: no element matches '$text' (selectorType=$selectorType)")
+            position in matches.indices -> TargetLookup.Found(matches[position])
+            matches.size == 1 -> TargetLookup.Found(matches.single())
+            else -> TargetLookup.Problem(
+                "AMBIGUOUS: ${matches.size} matches for '$text' — retry with one of these positions:\n" +
+                        matches.withIndex().joinToString("\n") { (i, m) ->
+                            "position=$i '${m.value}' at (${m.node.cx},${m.node.cy})"
+                        }
+            )
         }
+    }
+
+    fun tapMatch(match: UiMatch): String {
+        val (x, y) = match.node.cx to match.node.cy
+        val result = AdbUtils.runAdb("shell", "input", "tap", x.toString(), y.toString())
+        return if (result.contains("Error")) "ERROR: tap failed: $result" else "TAPPED: ($x,$y) on '${match.value}'"
     }
 
     fun inputTextBySelector(selector: String, text: String, selectorType: String = "any"): String {
         return try {
-            val matches = findUiElementsByText(selector, selectorType) ?: return SCREEN_UNREADABLE
-            if (matches.isEmpty()) return "NOT_FOUND: no input field matches selector '$selector'"
-            val tapResult = tapByText(matches, 0)
-            if (tapResult.startsWith("ERROR") || tapResult.startsWith("NOT_FOUND")) {
-                return tapResult
+            val target = when (val found = findTarget(selector, selectorType)) {
+                is TargetLookup.Problem -> return found.message
+                is TargetLookup.Found -> found.match
             }
+            val tapResult = tapMatch(target)
+            if (tapResult.startsWith("ERROR")) return tapResult
             val encodedText = text.replace(" ", "%s")
             val inputResult = AdbUtils.runAdb("shell", "input", "text", encodedText)
             if (inputResult.contains("Error")) "ERROR: input text failed: $inputResult"
@@ -312,4 +326,9 @@ object UiAutomatorUtils {
         }
     }
 
+}
+
+sealed interface TargetLookup {
+    data class Found(val match: UiMatch) : TargetLookup
+    data class Problem(val message: String) : TargetLookup
 }

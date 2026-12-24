@@ -87,7 +87,7 @@ The full text lives in [ScenarioPrompt.kt](../src/main/kotlin/agent/prompt/Scena
 * **Recover on verify failure**:
   * `NOT_VISIBLE` → try `swipeUp` / `swipeDown` / `wait(500)`, then verify again.
   * `NOT_FOUND` → vary the selector (synonyms, case, partial text) or switch `selectorType`.
-  * `AMBIGUOUS` → retry `tap` with `position=1, 2, …`; **don't** re-search with different text.
+  * `AMBIGUOUS` → nothing was tapped; retry `tap` with the listed `position` that fits the step.
 * Don't repeat the same failing action more than **twice**. After that, mark the step `FAIL` and continue.
 
 ### Selector strategy
