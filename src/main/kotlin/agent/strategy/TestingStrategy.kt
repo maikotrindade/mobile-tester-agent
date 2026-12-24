@@ -14,7 +14,8 @@ object TestingStrategy {
 
     val strategy = strategy<String, String>("TestingStrategy") {
         val nodeCallLLM by nodeLLMRequest()
-        val nodeExecuteToolMultiple by nodeExecuteTools(parallel = true)
+        // Tools share one device: two at once would tap and read the screen in an undefined order.
+        val nodeExecuteToolMultiple by nodeExecuteTools(parallel = false)
         val nodeSendToolResultMultiple by nodeLLMSendToolResults()
         val nodeCompressHistory by nodeLLMCompressHistory<ReceivedToolResults>()
 

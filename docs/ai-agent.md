@@ -45,7 +45,7 @@ Koog's `strategy<Input, Output>` DSL builds a directed graph of typed nodes. Our
 flowchart TD
     Start([nodeStart]) --> CallLLM[nodeLLMRequestMultiple]
     CallLLM -->|assistant message| Finish([nodeFinish])
-    CallLLM -->|tool calls| ExecTools[nodeExecuteMultipleTools<br/>parallel = true]
+    CallLLM -->|tool calls| ExecTools[nodeExecuteMultipleTools<br/>parallel = false]
     ExecTools -->|tokens > 8000| Compress[nodeLLMCompressHistory]
     ExecTools -->|tokens ≤ 8000| SendResults[nodeLLMSendMultipleToolResults]
     Compress --> SendResults
@@ -58,7 +58,7 @@ flowchart TD
 | Node | Built-in Koog helper | Purpose |
 |---|---|---|
 | `nodeCallLLM` | `nodeLLMRequestMultiple()` | Ask the LLM what to do next; can return multiple tool calls |
-| `nodeExecuteToolMultiple` | `nodeExecuteMultipleTools(parallelTools = true)` | Run tool calls concurrently when the LLM batches them |
+| `nodeExecuteToolMultiple` | `nodeExecuteTools(parallel = false)` | Run batched tool calls one at a time, in the order the LLM gave them. They share one device, so running them together would mix up taps and screen reads |
 | `nodeCompressHistory` | `nodeLLMCompressHistory<List<ReceivedToolResult>>()` | Summarize older turns to keep within context |
 | `nodeSendToolResultMultiple` | `nodeLLMSendMultipleToolResults()` | Feed tool outputs back to the LLM |
 
