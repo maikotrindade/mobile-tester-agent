@@ -21,7 +21,10 @@ data class RunSummary(
     val totalTokens: Int,
     val toolCalls: Int,
     val stepsPassed: Int,
-    val stepsTotal: Int
+    val stepsTotal: Int,
+    val assertionsPassed: Int,
+    val assertionsTotal: Int,
+    val score: Double?
 )
 
 fun ReportManifest.summary() = RunSummary(
@@ -36,7 +39,10 @@ fun ReportManifest.summary() = RunSummary(
     totalTokens = usage.totalTokens,
     toolCalls = toolCalls.values.sum(),
     stepsPassed = steps.count { it.verdict == Verdict.PASS },
-    stepsTotal = steps.size
+    stepsTotal = steps.size,
+    assertionsPassed = assertions.count { it.passed },
+    assertionsTotal = assertions.size,
+    score = score
 )
 
 /** Keeps every run in its own folder, `<root>/<runId>/`. Ids are UTC timestamps, so they sort by age. */

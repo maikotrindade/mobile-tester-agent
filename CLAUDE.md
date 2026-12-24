@@ -11,6 +11,7 @@ Full documentation lives in [docs/](docs/). Start there for anything non-trivial
 | [docs/architecture.md](docs/architecture.md) | Runtime topology, request lifecycle, module map |
 | [docs/getting-started.md](docs/getting-started.md) | Prerequisites, env, first run |
 | [docs/api.md](docs/api.md) | `POST /run-test`, `POST /stop-test`, `GET /models`, `POST /api-keys`, `POST /config` payloads + errors |
+| [docs/assertions.md](docs/assertions.md) | Code-decided checks on a run: types, selectors, scoring |
 | [docs/ai-agent.md](docs/ai-agent.md) | `MobileTestAgent`, strategy graph, system prompt, models |
 | [docs/tools.md](docs/tools.md) | Tool catalog, status-prefix convention, utility layer |
 | [docs/ai-skills.md](docs/ai-skills.md) | E2E test writer and maintainer skills in `skills/`, and their runner |

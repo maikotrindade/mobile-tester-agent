@@ -1,5 +1,6 @@
 package agent.reporting
 
+import agent.assertion.AssertionResult
 import kotlinx.serialization.Serializable
 
 /** What the agent concluded about one step. MISSING means its summary never mentioned the step. */
@@ -47,8 +48,10 @@ object StepVerdicts {
 @Serializable
 enum class Outcome { PASSED, FAILED, INCONCLUSIVE }
 
-fun outcomeOf(status: String, steps: List<StepVerdict>): Outcome = when {
+fun outcomeOf(status: String, steps: List<StepVerdict>, assertions: List<AssertionResult> = emptyList()): Outcome = when {
     steps.any { it.verdict == Verdict.FAIL } -> Outcome.FAILED
+    // An unfinished run never had the chance to meet its assertions, so they decide only a completed one.
+    status == "completed" && assertions.any { !it.passed } -> Outcome.FAILED
     status == "completed" && steps.isNotEmpty() && steps.all { it.verdict == Verdict.PASS } -> Outcome.PASSED
     else -> Outcome.INCONCLUSIVE
 }
