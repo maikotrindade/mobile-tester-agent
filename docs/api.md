@@ -194,7 +194,7 @@ Each call replaces the **whole** configuration: a field left out goes back to it
 | `maxOutputTokens` | int or null | `null` | At least 256. `null` uses the default: 16000 for Anthropic, the client's own default elsewhere |
 | `maxAgentIterations` | int | `50` | From 1 to 200. Hard cap on agent steps before it gives up |
 | `llmMaxAttempts` | int | `3` | From 1 to 10. Tries per model request when the provider is busy or fails |
-| `parallelToolCalls` | boolean | `true` | Run tool calls from one reply at the same time |
+| `parallelToolCalls` | boolean | `false` | Run tool calls from one reply at the same time. Off keeps them in order, so a tap and a screen read cannot race |
 | `compressHistory` | boolean | `true` | Summarize earlier turns in long runs. Ignored for models that reject it |
 | `compressionThreshold` | int | `8000` | At least 2000. Token usage that triggers compression |
 | `logsEnabled` | boolean | `true` | Record tool calls in the report |
