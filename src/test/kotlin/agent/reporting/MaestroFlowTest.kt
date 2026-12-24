@@ -43,6 +43,7 @@ class MaestroFlowTest {
                 text: "Log in"
             - tapOn:
                 text: ".*email.*"
+            - eraseText
             - inputText: "${'$'}{TEXT_1}"
             - hideKeyboard
             - back
@@ -76,6 +77,14 @@ class MaestroFlowTest {
     fun `a snapshot reference is never used as a name`() {
         assertContains(commands(call("tap", "TAPPED: (1,2) on 'Save'", "text" to "@e5")), "text: \"Save\"")
         assertContains(commands(call("tap", "TAPPED: (1,2)", "text" to "@e5")), "point: \"1,2\"")
+    }
+
+    @Test
+    fun `changes listed after an action are not part of a name`() {
+        val changes = "\nChanged on screen:\n+ @e9 [text] \"Saved\" (1,2)\n- 1 gone: 'Draft'"
+        assertContains(commands(call("tap", "TAPPED: (1,2) on 'Save'$changes")), "text: \"Save\"")
+        val typed = "OK: typed 'it's' into 'Full name', but the field shows 'its'$changes"
+        assertContains(commands(call("inputText", typed, "fieldSelector" to "@e5", "text" to "it's")), "text: \".*Full name.*\"")
     }
 
     @Test

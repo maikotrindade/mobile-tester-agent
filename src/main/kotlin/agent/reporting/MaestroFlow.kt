@@ -15,6 +15,8 @@ import kotlinx.serialization.json.jsonPrimitive
 object MaestroFlow {
     private val AT = Regex("""\((\d+),(\d+)\)""")
     private val LABEL = Regex(""" on '(.*)'""", RegexOption.DOT_MATCHES_ALL)
+    private val TYPED_INTO = Regex("""' into '(.*?)'(?: \(password field\))?(?:, but the field shows .*|\. The field could not be read back\.)?$""", RegexOption.DOT_MATCHES_ALL)
+    private val CHANGES = Regex("""\n(?=Changed on screen:\n|No visible change\.|The screen could not be read)""")
     private val SCREEN = listOf(Regex("""(?:^OK:| on) (\d+)x(\d+)"""), Regex(""""w":(\d+),"h":(\d+)"""))
     private val REGEX_SPECIAL = Regex("""[\\^$.|?*+()\[\]{}]""")
 
@@ -34,7 +36,8 @@ object MaestroFlow {
         var texts = 0
         calls.forEach { call ->
             val args = arguments(call.args)
-            val result = call.result.orEmpty()
+            // Actions also list what changed on screen: only the first part is about the action itself.
+            val result = CHANGES.split(call.result.orEmpty(), 2).first()
             val done = result.startsWith("OK") || result.startsWith("TAPPED") || result.startsWith("VISIBLE")
             if (!done) return@forEach
             when (call.toolName) {
@@ -44,7 +47,8 @@ object MaestroFlow {
                 "tap" -> commands += tap(result, args["text"], screen)
                 "tapByCoordinates" -> commands += tap(result, null, screen)
                 "inputText" -> {
-                    commands += "- tapOn:\n    ${selector(label(result) ?: contains(args["fieldSelector"].orEmpty()))}"
+                    commands += "- tapOn:\n    ${selector(contains(field(result, args["fieldSelector"].orEmpty())))}"
+                    commands += "- eraseText"
                     commands += "- inputText: \"\${TEXT_${++texts}}\""
                     commands += "- hideKeyboard"
                 }
@@ -82,6 +86,9 @@ object MaestroFlow {
 
     /** The name of the tapped element, as a pattern for the whole text. */
     private fun label(result: String) = LABEL.find(result)?.groupValues?.get(1)?.takeIf { it.isNotBlank() }?.let(::escape)
+
+    private fun field(result: String, asked: String) =
+        if (asked.startsWith("@")) TYPED_INTO.find(result)?.groupValues?.get(1) ?: asked else asked
 
     private fun contains(text: String) = ".*${escape(text)}.*"
 
