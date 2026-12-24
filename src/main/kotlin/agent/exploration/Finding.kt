@@ -105,7 +105,7 @@ object Findings {
     }
 
     /** One line, with what Markdown or HTML would act on escaped: the text may come from the app under test. */
-    private fun plain(text: String) = text.trim().replace(Regex("""\s+"""), " ")
+    fun plain(text: String) = text.trim().replace(Regex("""\s+"""), " ")
         .replace("&", "&amp;").replace("<", "&lt;")
         .replace(Regex("""[\\`*_\[\]|]"""), """\\$0""")
         .replace("@", "@\u200B") // an @name from the screen must not notify anyone

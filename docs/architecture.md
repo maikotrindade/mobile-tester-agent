@@ -105,7 +105,8 @@ src/main/kotlin/
 │   ├── Application.kt           # Ktor entry point (EngineMain)
 │   ├── HTTP.kt                  # ContentNegotiation (kotlinx.serialization JSON)
 │   ├── Monitoring.kt            # CallLogging
-│   ├── Routing.kt               # /run-test, /stop-test, /config, /api-keys, /models, /report
+│   ├── Routing.kt               # /run-test, /validate-test, /stop-test, /config, /api-keys, /models, /report
+│   ├── RunRoutes.kt             # /runs: history, compare, trend, Markdown
 │   └── model/
 │       ├── AgentRequest.kt          # {goal, packageName, steps[]}
 │       ├── ModelsAPI.kt             # model list + API key DTOs

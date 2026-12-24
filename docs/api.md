@@ -19,7 +19,10 @@ Runs a single test scenario on the connected device. **Synchronous** — the res
 | `goal` | string | yes | Human-readable objective of the test |
 | `packageName` | string | yes | Platform-native app identifier — Android package id, iOS bundle id, or the bundle/package of a React Native app (e.g. `com.example.myapp`). Supplied by the caller; the backend has no hardcoded default and rejects the request with `400` if it is blank. |
 | `steps` | string[] | yes | Ordered list of natural-language steps the agent will execute |
+| `assertions` | object[] | no | Checks decided by code, not by the LLM. See [assertions.md](assertions.md) |
 | `secrets` | string[] | no | Values to mask in the report, the logs and the response, such as a test password |
+| `setup` | object | no | State the app starts from. `clearData: true` **erases the app's data on the device**, as on a fresh install. `grantPermissions` lists runtime permissions to grant, such as `android.permission.CAMERA`. If the setup fails, the run ends before the LLM is called |
+| `timeoutSeconds` | int | no | Ends the run as failed when the agent works longer than this. No limit by default. An adb command that is under way finishes first |
 | `persona` | string | no | Id of a [persona](#get-personas). The phone is set up for it during the run, then put back |
 
 Text typed into a password-like field, `password: value` pairs, `Authorization` values and URL queries are masked even when they are not listed. **Screenshots and recordings are not masked.**
@@ -240,10 +243,12 @@ Returns the manifest of the latest run as JSON, or `404` when there is none. It 
 | `runId` | string | Identifies the run in [`GET /runs`](#get-runs) |
 | `status` | `running`, `completed`, `failed`, `stopped` | What happened to the agent |
 | `outcome` | `PASSED` | The agent finished and reported every step as passed |
-| | `FAILED` | At least one step failed |
+| | `FAILED` | At least one step or assertion failed |
 | | `INCONCLUSIVE` | A step has no verdict, or the agent did not finish |
 | | `null` | The run is still in progress |
 | `steps` | list | `step`, `text`, `verdict` (`PASS`, `FAIL`, `MISSING`) and `reason` for each step |
+| `assertions` | list | `id`, `type`, `passed`, `detail` and `weight` for each [assertion](assertions.md) |
+| `score` | 0 to 1, or `null` | Weighted share of the assertions that passed |
 | `finalOutput` | string or `null` | The agent's closing summary |
 | `error` | string or `null` | Why the agent failed |
 | `model` | string or `null` | Model that answered the last LLM call |
@@ -265,10 +270,35 @@ Lists past runs, newest first. Each run is kept in its own folder under `$HOME_P
 | `packageName` | Only runs of this app |
 | `limit` | At most this many runs |
 
-Each entry has `runId`, `startedAt`, `mode` (`scenario` or `explore`), `scenario`, `packageName`, `status`, `outcome`, `model`, `durationMs`, `totalTokens`, `toolCalls`, `stepsPassed` and `stepsTotal`.
+Each entry has `runId`, `startedAt`, `mode` (`scenario` or `explore`), `scenario`, `packageName`, `status`, `outcome`, `model`, `durationMs`, `totalTokens`, `toolCalls`, `stepsPassed`, `stepsTotal`, `assertionsPassed`, `assertionsTotal` and `score`.
 
 - `GET /runs/{runId}` returns the full manifest, in the same format as `GET /report`.
+- `GET /runs/{runId}/markdown` returns a summary to paste into a pull request or an issue: outcome, cost, steps, assertions, app problems and findings.
+- `GET /runs/{runId}/flow` and `GET /runs/{runId}/findings` work like [`GET /report/flow`](#get-reportflow) and [`GET /report/findings`](#get-reportfindings).
 - `GET /runs/{runId}/file?path=…` returns one of its screenshots or recordings.
+
+### `GET /runs/compare?baseline={runId}&current={runId}`
+
+What changed between two runs. Every delta is current minus baseline.
+
+| Field | Meaning |
+|---|---|
+| `baseline`, `current` | The two list entries |
+| `regressed` | The baseline passed and the current run did not, or a step or assertion that passed no longer does |
+| `changes` | Steps and assertions whose verdict differs: `check`, `before`, `after`. Steps are matched by their text. `null` means that the run does not have the check |
+| `durationMsDelta`, `totalTokensDelta`, `scoreDelta` | Differences. `null` when a run lacks the value |
+| `toolCallsDelta` | Difference per tool, without the unchanged ones |
+
+### `GET /runs/trend?scenario={goal}`
+
+How the finished runs of one scenario behave over time. Takes the same filters as `GET /runs`.
+
+| Field | Meaning |
+|---|---|
+| `passRate` | 0 to 1. Inconclusive runs count as not passed |
+| `flips` | How often the result changed from one run to the next. Many flips mean a flaky test |
+| `medianDurationMs`, `medianTotalTokens` | Typical cost of a run |
+| `runs` | The list entries, oldest first |
 
 A run cut short because the backend died is closed as `failed` the next time the backend starts.
 

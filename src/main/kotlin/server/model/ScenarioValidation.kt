@@ -1,5 +1,7 @@
 package server.model
 
+import agent.assertion.Assertions
+import agent.model.AppSetup
 import kotlinx.serialization.Serializable
 
 @Serializable
@@ -19,7 +21,10 @@ fun AgentRequest.validate(): ValidationResult {
         if (packageName.isBlank()) add("Missing packageName")
         else if (!PACKAGE_NAME.matches(packageName)) add("Invalid packageName: $packageName")
         if (steps.isEmpty()) add("Missing steps")
+        setup.grantPermissions.filterNot(AppSetup.PERMISSION::matches).forEach { add("Invalid permission: $it") }
+        if (timeoutSeconds != null && timeoutSeconds <= 0) add("timeoutSeconds must be a positive number")
         steps.forEachIndexed { i, step -> if (step.isBlank()) add("Step ${i + 1} is blank") }
+        addAll(Assertions.validate(assertions))
     }
     val warnings = buildList {
         if (errors.isNotEmpty()) return@buildList
