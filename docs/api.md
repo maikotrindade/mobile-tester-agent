@@ -19,6 +19,7 @@ Runs a single test scenario on the connected device. **Synchronous** — the res
 | `goal` | string | yes | Human-readable objective of the test |
 | `packageName` | string | yes | Platform-native app identifier — Android package id, iOS bundle id, or the bundle/package of a React Native app (e.g. `com.example.myapp`). Supplied by the caller; the backend has no hardcoded default and rejects the request with `400` if it is blank. |
 | `steps` | string[] | yes | Ordered list of natural-language steps the agent will execute |
+| `persona` | string | no | Id of a [persona](#get-personas). The phone is set up for it during the run, then put back |
 
 Defined in [server/model/AgentRequest.kt](../src/main/kotlin/server/model/AgentRequest.kt).
 
@@ -61,7 +62,23 @@ The format is enforced by the system prompt — see [ai-agent.md](ai-agent.md#sy
 | `400 Bad Request` | `goal` blank | `Missing goal` |
 | `400 Bad Request` | `packageName` blank | `Missing packageName` |
 | `400 Bad Request` | `steps` empty | `Missing steps` |
+| `400 Bad Request` | `persona` is not a known id | `Unknown persona: <id>` |
+| `409 Conflict` | Another run is in progress | `A test is already running` |
 | `500 Internal Server Error` | Agent throws | `Error: <ExceptionClass>: <message>` |
+
+---
+
+## `GET /personas`
+
+Lists the personas a run can use. Each one has an `id`, a `name`, a `profile`, a `goal`, and phone settings: `fontScale`, `darkTheme`, `highContrast` and `locale`. They are defined in [Persona.kt](../src/main/kotlin/agent/persona/Persona.kt).
+
+With a persona, the run:
+
+1. Reads the phone's current settings, then changes font size, theme, high contrast text and the language of the app under test. The per-app language needs Android 13 or later, and an app that ships that language.
+2. Tells the agent who the persona is, what the phone accepted and what it did not.
+3. Puts every setting back when the run ends, fails or is stopped, and when the server shuts down.
+
+A setting whose current value cannot be read is left alone. If the server is killed outright (`kill -9`, power loss) during a run, the settings stay changed: put them back in the phone's settings.
 
 ---
 
