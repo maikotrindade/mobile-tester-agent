@@ -1,5 +1,6 @@
 package server.model
 
+import agent.model.AppSetup
 import kotlin.test.Test
 import kotlin.test.assertEquals
 
@@ -32,6 +33,12 @@ class ScenarioValidationTest {
     fun `rejects a time limit that ends the run at once`() {
         assertEquals(listOf("timeoutSeconds must be a positive number"), good.copy(timeoutSeconds = 0).validate().errors)
         assertEquals(true, good.copy(timeoutSeconds = 1).validate().valid)
+    }
+
+    @Test
+    fun `rejects permissions a shell could interpret`() {
+        val setup = AppSetup(grantPermissions = listOf("android.permission.CAMERA", "a.b; reboot"))
+        assertEquals(listOf("Invalid permission: a.b; reboot"), good.copy(setup = setup).validate().errors)
     }
 
     @Test

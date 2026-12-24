@@ -89,9 +89,15 @@ object MobileTestAgent {
 
         ReportRecorder.startRun(goal, appPackage, steps, config, persona?.id, options)
         AdbUtils.connectDevice()
-        val deviceSetup = persona?.let { personaDevice.apply(it, appPackage) }
         CrashMonitor.start(appPackage)
         LoopGuard.start()
+        options.setup.apply(appPackage)?.let { problem ->
+            LoopGuard.finish()
+            ReportRecorder.endRun("failed", error = "Setup: $problem")
+            executor.close()
+            return@supervisorScope ReportRecorder.redact("Agent failed: $problem")
+        }
+        val deviceSetup = persona?.let { personaDevice.apply(it, appPackage) }
 
         val llmParams = LLMParams(
             temperature = config.llmTemperature.takeIf { model.supportsTemperature },

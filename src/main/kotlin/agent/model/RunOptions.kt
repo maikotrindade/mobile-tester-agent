@@ -9,5 +9,6 @@ data class RunOptions(
     /** Checked against the recorded run once the agent is done. */
     val assertions: List<Assertion> = emptyList(),
     /** Longest time the agent may work. Null means no limit. */
-    val timeoutSeconds: Int? = null
+    val timeoutSeconds: Int? = null,
+    val setup: AppSetup = AppSetup()
 )
