@@ -88,6 +88,12 @@ class MaestroFlowTest {
     }
 
     @Test
+    fun `exports presses by name`() {
+        assertEquals("- longPressOn:\n    text: \"Draft\"", commands(call("longPress", "OK: long-pressed 'Draft'\nNo visible change.", "text" to "@e5")))
+        assertEquals("- doubleTapOn:\n    text: \"Photo\"", commands(call("doubleTap", "OK: double-tapped 'Photo'", "text" to "Photo")))
+    }
+
+    @Test
     fun `escapes patterns and uses ids`() {
         assertContains(commands(call("tap", "TAPPED: (1,2) on 'Pay \$5 (now)?'")), """text: "Pay \\${'$'}5 \\(now\\)\\?"""")
         assertContains(commands(call("tap", "TAPPED: (1,2) on 'com.app:id/save'")), """id: "com\\.app:id/save"""")

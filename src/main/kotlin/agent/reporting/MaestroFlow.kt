@@ -17,6 +17,7 @@ object MaestroFlow {
     private val LABEL = Regex(""" on '(.*)'""", RegexOption.DOT_MATCHES_ALL)
     private val TYPED_INTO = Regex("""' into '(.*?)'(?: \(password field\))?(?:, but the field shows .*|\. The field could not be read back\.)?$""", RegexOption.DOT_MATCHES_ALL)
     private val CHANGES = Regex("""\n(?=Changed on screen:\n|No visible change\.|The screen could not be read)""")
+    private val PRESSED = Regex("""^OK: (?:long-pressed|double-tapped) '(.*)'$""", RegexOption.DOT_MATCHES_ALL)
     private val SCREEN = listOf(Regex("""(?:^OK:| on) (\d+)x(\d+)"""), Regex(""""w":(\d+),"h":(\d+)"""))
     private val REGEX_SPECIAL = Regex("""[\\^$.|?*+()\[\]{}]""")
 
@@ -51,6 +52,11 @@ object MaestroFlow {
                     commands += "- eraseText"
                     commands += "- inputText: \"\${TEXT_${++texts}}\""
                     commands += "- hideKeyboard"
+                }
+                "longPress", "doubleTap" -> {
+                    val name = PRESSED.find(result)?.groupValues?.get(1)?.takeIf { it.isNotBlank() && !it.startsWith("@") }
+                    commands += if (name == null) "# Not exported, add it by hand: a ${call.toolName} on an element with no name"
+                    else "- ${if (call.toolName == "longPress") "longPressOn" else "doubleTapOn"}:\n    ${selector(escape(name))}"
                 }
                 "goBack" -> commands += "- back"
                 "swipeUp" -> commands += swipe("50%,75%", "50%,15%")
