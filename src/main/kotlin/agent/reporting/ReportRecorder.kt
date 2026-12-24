@@ -8,6 +8,7 @@ import agent.assertion.FinalScreen
 import agent.exploration.Finding
 import agent.model.MobileTesterConfig
 import agent.model.RunOptions
+import agent.tool.mobile.health.AppLog
 import agent.tool.mobile.health.AppProblem
 import agent.tool.mobile.health.CrashMonitor
 import agent.tool.mobile.health.LoopGuard
@@ -64,11 +65,14 @@ data class ReportManifest(
     var usage: TokenUsage = TokenUsage(),
     var toolCalls: Map<String, Int> = emptyMap(),
     val videoChunks: MutableList<String> = mutableListOf(),
+    /** File in the report folder with what the app logged. */
+    var appLog: String? = null,
     val events: MutableList<ReportEvent> = mutableListOf(),
     val problems: MutableList<AppProblem> = mutableListOf()
 )
 
 object ReportRecorder {
+    private const val APP_LOG = "app-log.txt"
     private val dotenv = dotenv()
     private val homePath: String = dotenv["HOME_PATH"]
         ?: error("HOME_PATH is not set")
@@ -272,6 +276,10 @@ object ReportRecorder {
         m.endedAt = isoFmt.format(now)
         m.durationMs = Duration.between(Instant.parse(m.startedAt), now).toMillis()
         if (m.logsEnabled) {
+            AppLog.read(m.packageName)?.let {
+                File(rootDir, APP_LOG).writeText(redactor.redact(it))
+                m.appLog = APP_LOG
+            }
             logFile.appendText("[${tsFmt.format(Instant.now())}] Run ended — status=$status outcome=${m.outcome}\n")
         }
         flush()
