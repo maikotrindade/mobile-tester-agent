@@ -13,6 +13,8 @@ interface RunSummary extends Pick<ReportManifest, 'runId' | 'startedAt' | 'scena
   durationMs: number | null;
   stepsPassed: number;
   stepsTotal: number;
+  assertionsPassed: number;
+  assertionsTotal: number;
 }
 
 /** Every run the backend kept, newest first. [refreshKey] changes when the list may have. */
@@ -39,6 +41,8 @@ export function RunHistory({ currentId, refreshKey }: { currentId?: string; refr
         <ul className={styles.history}>
           {runs.map((run) => {
             const status = reportStatus(run);
+            const passed = run.stepsPassed + run.assertionsPassed;
+            const total = run.stepsTotal + run.assertionsTotal;
             return (
               <li key={run.runId}>
                 <span className={styles.historyStatus} data-status={status}>
@@ -52,7 +56,7 @@ export function RunHistory({ currentId, refreshKey }: { currentId?: string; refr
                   </time>
                 </Link>
                 <span className={styles.historyFacts}>
-                  {run.stepsTotal > 0 && run.status !== 'running' && t('reports.stepsPassed', { passed: run.stepsPassed, total: run.stepsTotal })}
+                  {total > 0 && run.status !== 'running' && <span>{t('reports.checksPassed', { passed, total })}</span>}
                   {run.durationMs !== null && <span>{formatDuration(run.durationMs)}</span>}
                 </span>
               </li>

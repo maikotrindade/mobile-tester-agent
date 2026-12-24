@@ -55,7 +55,7 @@ const manifest = {
   ],
 };
 
-const summary = { ...manifest, stepsPassed: 1, stepsTotal: 3 };
+const summary = { ...manifest, stepsPassed: 1, stepsTotal: 3, assertionsPassed: 1, assertionsTotal: 1 };
 const history = [summary, { ...summary, runId: '20251231-100000-000', scenario: 'Search works', outcome: 'PASSED', stepsPassed: 3 }];
 
 /** Answers like the backend: the latest report, the list of runs, or one of them. */
@@ -200,6 +200,7 @@ describe('the run history', () => {
   it('opens an earlier run with its own evidence', async () => {
     await show('/reports');
     const runs = within(screen.getByRole('region', { name: 'Runs' }));
+    expect(runs.getByText('2 of 4 checks passed')).toBeVisible();
     expect(runs.getAllByRole('link')[0]).toHaveAttribute('aria-current', 'page');
     await act(async () => { fireEvent.click(runs.getByRole('link', { name: /^Search works/ })); });
     expect(screen.getByRole('heading', { level: 1, name: 'Run report' })).toHaveFocus();
