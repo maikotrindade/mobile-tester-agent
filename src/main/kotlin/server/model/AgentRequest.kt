@@ -1,5 +1,6 @@
 package server.model
 
+import agent.model.RunOptions
 import kotlinx.serialization.Serializable
 
 @Serializable
@@ -8,5 +9,10 @@ data class AgentRequest(
     val packageName: String,
     val steps: List<String>,
     /** Id of a persona from GET /personas. Null runs on the phone as it is. */
-    val persona: String? = null
+    val persona: String? = null,
+    val secrets: List<String> = emptyList()
+)
+
+fun AgentRequest.toRunOptions() = RunOptions(
+    secrets = secrets
 )

@@ -3,6 +3,7 @@
 package agent
 
 import agent.model.MobileTesterConfig
+import agent.model.RunOptions
 import agent.persona.DeviceSetup
 import agent.persona.Persona
 import agent.persona.PersonaDevice
@@ -55,10 +56,16 @@ object MobileTestAgent {
     }
 
     /** One run at a time: they share the device, the report folder and the persona's settings. */
-    suspend fun runAgent(goal: String, packageName: String, steps: List<String>, persona: Persona? = null): String {
+    suspend fun runAgent(
+        goal: String,
+        packageName: String,
+        steps: List<String>,
+        persona: Persona? = null,
+        options: RunOptions = RunOptions()
+    ): String {
         if (!runLock.tryLock()) throw AgentBusyException()
         try {
-            return run(goal, packageName, steps, persona)
+            return run(goal, packageName, steps, persona, options)
         } finally {
             personaDevice.restore()
             runLock.unlock()
@@ -69,7 +76,8 @@ object MobileTestAgent {
         goal: String,
         packageName: String,
         steps: List<String>,
-        persona: Persona?
+        persona: Persona?,
+        options: RunOptions
     ): String = supervisorScope {
         val appPackage = packageName
         val config = config
@@ -77,7 +85,7 @@ object MobileTestAgent {
         val executor = model.createExecutor(config.llmMaxAttempts)
         val resultDeferred = CompletableDeferred<String>()
 
-        ReportRecorder.startRun(goal, appPackage, steps, config, persona?.id)
+        ReportRecorder.startRun(goal, appPackage, steps, config, persona?.id, options)
         AdbUtils.connectDevice()
         val deviceSetup = persona?.let { personaDevice.apply(it, appPackage) }
         CrashMonitor.start(appPackage)
@@ -115,9 +123,8 @@ object MobileTestAgent {
                 }
 
                 onToolCallStarting { eventContext ->
-                    println(
-                        "Tool called: tool ${eventContext.toolName}, args ${eventContext.toolArgs}"
-                    )
+                    val call = ReportRecorder.redact(ToolCall.of(eventContext.toolName, eventContext.toolArgs, ""))
+                    println("Tool called: tool ${call.name}, args ${call.args}")
                 }
 
                 onToolCallCompleted { eventContext ->
@@ -203,7 +210,7 @@ object MobileTestAgent {
             }
         }
         try {
-            resultDeferred.await()
+            ReportRecorder.redact(resultDeferred.await())
         } finally {
             LoopGuard.finish()
             currentJob = null

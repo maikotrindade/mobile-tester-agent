@@ -5,6 +5,7 @@ import agent.MobileTestAgent
 import agent.executor.ApiKeys
 import agent.executor.ModelProvider
 import agent.persona.Personas
+import agent.reporting.Redactor
 import agent.reporting.ReportRecorder
 import io.ktor.http.*
 import io.ktor.server.application.*
@@ -16,6 +17,7 @@ import server.model.ApiKeyRequest
 import server.model.MobileTesterConfigAPI
 import server.model.modelsResponse
 import server.model.toMobileConfig
+import server.model.toRunOptions
 import java.io.File
 
 fun Application.configureRouting() {
@@ -47,15 +49,17 @@ fun Application.configureRouting() {
                     if (cfg.screenshotsEnabled) add("Screenshots enabled")
                     if (cfg.recordingEnabled) add("Recording enabled")
                 }.joinToString(" | ")
+                val options = request.toRunOptions()
+                val redactor = Redactor(options.secrets)
                 println(
                     "\n###### API REQUEST\n" +
-                            "\n * Goal: $goal" +
+                            "\n * Goal: ${redactor.redact(goal)}" +
                             "\n * App: $packageName" +
                             "\n * Settings: $toggles" +
-                            "\n * Steps: $stepsAsStrings" +
+                            "\n * Steps: ${stepsAsStrings.map(redactor::redact)}" +
                             "\n######\n"
                 )
-                val result = MobileTestAgent.runAgent(goal, packageName, stepsAsStrings, persona)
+                val result = MobileTestAgent.runAgent(goal, packageName, stepsAsStrings, persona, options)
                 call.respond(result)
             } catch (e: AgentBusyException) {
                 call.respondText(e.message.orEmpty(), status = HttpStatusCode.Conflict)
