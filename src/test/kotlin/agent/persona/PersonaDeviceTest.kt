@@ -84,6 +84,12 @@ class PersonaDeviceTest {
     }
 
     @Test
+    fun `names the font size without a rounding error`() {
+        val setup = PersonaDevice(FakePhone()::run).apply(Persona("p", "P", "", "", fontScale = 1.15), "com.example.app")
+        assertTrue("font size 115%" in setup.applied)
+    }
+
+    @Test
     fun `personas have unique ids that can be found`() {
         assertEquals(Personas.all.size, Personas.all.map { it.id }.toSet().size)
         assertNotNull(Personas.find("large-text"))

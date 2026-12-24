@@ -44,6 +44,7 @@ const TopNav = () => {
         <nav aria-label={t('nav.label')} className={styles.nav}>
           <ul className={styles.links}>
             <li><NavLink to="/" className={styles.link}>{t('nav.home')}</NavLink></li>
+            <li><NavLink to="/explore" className={styles.link}>{t('nav.explore')}</NavLink></li>
             <li>
               <NavLink to="/reports" className={styles.link}>
                 {t('nav.reports')}

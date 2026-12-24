@@ -54,6 +54,7 @@ export function Timeline({ manifest }: { manifest: ReportManifest }) {
           const name =
             event.type === 'tool' && event.toolName ? <code>{event.toolName}</code>
             : event.type === 'screenshot' ? t('reports.screenshot')
+            : event.type === 'crash' ? t('reports.problems')
             : t('reports.log');
           const heading = (
             <>
