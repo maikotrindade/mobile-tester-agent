@@ -22,7 +22,7 @@ Every tool returns a `String` that begins with one of these tokens:
 | `VISIBLE: <n> match(es)` | The element queried is on screen |
 | `NOT_VISIBLE` | Element not on screen — try scrolling / waiting |
 | `NOT_FOUND` | No element matches the selector — try variations |
-| `AMBIGUOUS` | Multiple matches; retry with a `position` index |
+| `AMBIGUOUS` | Several matches, nothing was done; retry with one of the listed positions |
 | `ERROR` | The tool itself failed (ADB/IO) |
 | `TIMEOUT` | The operation exceeded its bound |
 
@@ -66,11 +66,11 @@ Helper in [AdbUtils](../src/main/kotlin/agent/tool/mobile/test/utils/AdbUtils.kt
 
 ### Interaction
 
-#### `tap(text: String, selectorType: String = "any", position: Int = 0): String`
-Preferred tap. Looks up matches, then taps the center of the `position`-th one. Returns:
-* `TAPPED: (x,y)` on success
+#### `tap(text: String, selectorType: String = "any", position: Int = -1): String`
+Preferred tap. Matches inside the same button (its label and its icon) count as one, and when something pressable matches, plain text is ignored. Returns:
+* `TAPPED: (x,y) on '<match>'` on success
 * `NOT_FOUND: no element matches '<text>' (selectorType=<…>)`
-* `AMBIGUOUS: <n> matches for '<text>' — retry with position in 0..<n-1>` when multiple matches and `position` is out of range
+* `AMBIGUOUS: <n> matches for '<text>'` with one `position=<i> '<value>' at (x,y)` line per match. **Nothing is tapped**: the agent picks a position and calls again
 * `ERROR: ...` on tap failure
 
 #### `tapByCoordinates(x: Int, y: Int): String`
@@ -176,7 +176,8 @@ The `@Tool` methods are thin wrappers — the real work lives in three utility o
 * **`dumpUiHierarchy()`** — removes the previous dump, runs `uiautomator dump` to `/sdcard/window_dump.xml`, `cat`s it back (one retry), and strips noisy attributes (`index`, `package`, `class`, `checkable`, …) to slim the LLM's context.
 * **`readScreen()`** — dumps the hierarchy and parses it with `UiHierarchy.parse`. Returns `null` when the screen could not be read. Tools turn that into `ERROR`, never into "not found" or "not visible".
 * **`findUiElementsByText(text, selectorType)`** — `readScreen()` + `UiHierarchy.find`, with the tap center of each match.
-* **`tapByText(matches, position)`** — `adb shell input tap <cx> <cy>` on the chosen match.
+* **`findTarget(text, selectorType, position)`** — the one element an action should hit, or the message that explains why there is none.
+* **`tapMatch(match)`** — `adb shell input tap <cx> <cy>` on it.
 * **`tapByCoordinates(x, y)`** — same, raw coordinates.
 * **`inputTextBySelector(selector, text, selectorType)`** — tap the field, then `adb shell input text` with spaces encoded as `%s` (a quirk of `input text`).
 * **`scrollScreenVertically(distance, durationMs)`** / **`scrollScreenHorizontally(...)`** — adaptive swipe: start coords are 75% or 25% of the screen dimension depending on direction sign, end coords are clamped to the screen.

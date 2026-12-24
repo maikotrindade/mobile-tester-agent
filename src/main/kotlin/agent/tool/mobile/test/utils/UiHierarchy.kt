@@ -111,6 +111,20 @@ object UiHierarchy {
         return matches.filter { it.exact }.ifEmpty { matches }
     }
 
+    /**
+     * [matches] reduced to one per thing you can press. A button's label and its icon often both match,
+     * and tapping either does the same. When some matches can be pressed, plain text is left out.
+     */
+    fun pressTargets(nodes: List<UiNode>, matches: List<UiMatch>): List<UiMatch> {
+        val byControl = matches.groupBy { pressable(nodes, it.node)?.index }
+        val pressable = byControl.filterKeys { it != null }.values.map { it.first() }
+        return pressable.ifEmpty { matches }
+    }
+
+    /** [node] itself or its nearest ancestor that reacts to a press. */
+    private fun pressable(nodes: List<UiNode>, node: UiNode): UiNode? =
+        generateSequence(node) { nodes.getOrNull(it.parent) }.firstOrNull { it.clickable || it.longClickable }
+
     private fun String.isExactly(wanted: String) =
         trim().equals(wanted, ignoreCase = true) || substringAfterLast(":id/", "").equals(wanted, ignoreCase = true)
 }
