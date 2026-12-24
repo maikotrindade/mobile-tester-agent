@@ -19,7 +19,7 @@ Its E2E skill targets Maestro. Take its advice on selectors, data, and stability
 
 ## Test the right build
 
-Prefer a **release-like build with the bundle embedded**. A debug build needs Metro (`adb reverse tcp:8081 tcp:8081`), and LogBox, the dev menu, or the Expo dev launcher can cover the app. A red LogBox screen often contains the word `Error`, which also blinds the agent.
+Prefer a **release-like build with the bundle embedded**. A debug build needs Metro (`adb reverse tcp:8081 tcp:8081`), and LogBox, the dev menu, or the Expo dev launcher can cover the app.
 
 Expo Go is not a valid target: its application id is Expo's, not the app's. Use a development or release build. The id is `expo.android.package` in the app config, or `applicationId` in `android/app/build.gradle`.
 

@@ -73,6 +73,48 @@ The format is enforced by the system prompt — see [ai-agent.md](ai-agent.md#sy
 
 ---
 
+## `POST /explore`
+
+Explores the app toward a goal, with no steps, and records the problems it meets. **Synchronous**, like `/run-test`, and usually longer: set a client timeout of 20 minutes or more. `POST /stop-test` stops it.
+
+### Request body
+
+| Field | Type | Required | Description |
+|---|---|---|---|
+| `packageName` | string | yes | App to explore |
+| `goal` | string | if no `persona` | What to try to do. Defaults to the persona's goal |
+| `persona` | string | if no `goal` | Id from [`GET /personas`](#get-personas) |
+| `maxActions` | int | no | Action budget given to the agent, 5 to 100. Default 30 |
+| `secrets` | string[] | no | Values to mask in the report, the logs and the response |
+
+```bash
+curl -X POST http://localhost:8080/explore \
+  -H "Content-Type: application/json" \
+  -d '{ "packageName": "com.example.myapp", "persona": "large-text" }'
+```
+
+### Response
+
+`200 OK` with `status`, `summary`, `stuck`, `findings` and `problems` (crashes and ANRs logged by Android). `400` for an invalid request and `409` while another run is in progress.
+
+Each finding has a title, a severity, the steps to reproduce it, a screenshot, and its **evidence**, which the tools read and the model cannot set:
+
+| `evidence` | Meaning |
+|---|---|
+| `CRASH` | Android logged a crash or ANR, and the finding is about one |
+| `MEASURED` | It is about accessibility, and the audit finds an issue on that screen |
+| `TEXT_ON_SCREEN` | A text it quotes is on that screen |
+| `SCREENSHOT` | There is a picture to look at, nothing more |
+| `NONE` | Only the agent's word |
+
+Findings can be wrong and two runs differ. Read them before opening issues, and keep exploratory runs out of blocking CI checks.
+
+## `GET /report/findings`
+
+The findings of the latest report as Markdown, worst first, ready to paste into an issue tracker.
+
+---
+
 ## `GET /personas`
 
 Lists the personas a run can use. Each one has an `id`, a `name`, a `profile`, a `goal`, and phone settings: `fontScale`, `darkTheme`, `highContrast` and `locale`. They are defined in [Persona.kt](../src/main/kotlin/agent/persona/Persona.kt).
@@ -207,7 +249,7 @@ Lists past runs, newest first. Each run is kept in its own folder under `$HOME_P
 | `packageName` | Only runs of this app |
 | `limit` | At most this many runs |
 
-Each entry has `runId`, `startedAt`, `scenario`, `packageName`, `status`, `outcome`, `model`, `durationMs`, `totalTokens`, `toolCalls`, `stepsPassed` and `stepsTotal`.
+Each entry has `runId`, `startedAt`, `mode` (`scenario` or `explore`), `scenario`, `packageName`, `status`, `outcome`, `model`, `durationMs`, `totalTokens`, `toolCalls`, `stepsPassed` and `stepsTotal`.
 
 - `GET /runs/{runId}` returns the full manifest, in the same format as `GET /report`.
 - `GET /runs/{runId}/file?path=…` returns one of its screenshots or recordings.

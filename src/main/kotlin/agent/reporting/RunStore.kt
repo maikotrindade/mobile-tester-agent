@@ -12,6 +12,7 @@ import java.time.format.DateTimeFormatter
 data class RunSummary(
     val runId: String,
     val startedAt: String,
+    val mode: String,
     val scenario: String,
     val packageName: String,
     val status: String,
@@ -27,6 +28,7 @@ data class RunSummary(
 fun ReportManifest.summary() = RunSummary(
     runId = runId,
     startedAt = startedAt,
+    mode = mode,
     scenario = scenario,
     packageName = packageName,
     status = status,
