@@ -191,7 +191,19 @@ Returns `NOT_FOUND` when no such dialog is open. A dialog the app draws itself, 
 
 ---
 
-## 2d. `AppHealthTools` — crashes, ANRs and accessibility
+## 2d. `StateTools` — states and links
+
+Defined in [StateTools.kt](../src/main/kotlin/agent/tool/mobile/test/StateTools.kt).
+
+#### `verifyElementState(text, state, position = -1): String`
+Checks that an element is `checked`, `unchecked`, `selected`, `unselected`, `enabled`, `disabled` or `focused`. Returns `OK: '<match>' is <state>`, or `ERROR:` with the real state. A row such as "Wi-Fi" has the state of the switch inside it, as long as there is only one.
+
+#### `openLink(url, packageName = ""): String`
+Opens a deep link or web address with `am start`. Returns `OK: opened <url>` with what changed on screen, or `ERROR:` when no app can open it.
+
+---
+
+## 2e. `AppHealthTools` — crashes, ANRs and accessibility
 
 Defined in [agent/tool/mobile/health/](../src/main/kotlin/agent/tool/mobile/health/).
 

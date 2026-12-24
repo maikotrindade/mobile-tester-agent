@@ -26,7 +26,7 @@ BASE_URL = os.environ.get("MTA_URL", "http://localhost:8080")
 PASS, FAIL, UNPROVEN, INFRA = "PASS", "FAIL", "UNPROVEN", "INFRA"
 ACTIONS = {"tap", "tapByCoordinates", "inputText", "goBack", "swipeUp", "swipeDown",
            "scrollVertically", "scrollHorizontally", "launchAppByPackage", "startTestingScenario",
-           "longPress", "doubleTap", "drag", "handleDialog"}
+           "longPress", "doubleTap", "drag", "handleDialog", "openLink"}
 VERDICT_RE = re.compile(r"Step[ \t]*(\d+)\b[ \t:*_.\-–—]*(PASS|FAIL)(?:ED)?\b[ \t:*_\-–—]*(.*)", re.I)
 ASSERT_RE = re.compile(r"\b(verify|check|confirm|assert|ensure|expect|visible|shown|displayed)", re.I)
 
@@ -159,7 +159,8 @@ def clean(result):
 
 def is_observation(event):
     name, result = event.get("toolName"), clean(event.get("result"))
-    if name in ("verifyElementVisible", "verifyElementNotVisible", "waitForElement", "scrollUntilVisible"):
+    if name in ("verifyElementVisible", "verifyElementNotVisible", "waitForElement", "scrollUntilVisible",
+                "verifyElementState"):
         return result.startswith(("VISIBLE", "OK"))
     if name == "perceiveScreen":
         return result.startswith("OK")

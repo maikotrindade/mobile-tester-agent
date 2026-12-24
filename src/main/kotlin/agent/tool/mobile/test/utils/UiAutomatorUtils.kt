@@ -42,7 +42,11 @@ object UiAutomatorUtils {
     }
 
     /** The current screen as nodes, or null when the device could not report it. */
-    fun readScreen(): List<UiNode>? = UiHierarchy.parse(dumpUiHierarchyRaw())
+    fun readScreen(): List<UiNode>? = UiHierarchy.parse(dumpUiHierarchyRaw())?.also { lastNodes = it }
+
+    /** Every node of the screen as last read. */
+    var lastNodes: List<UiNode> = emptyList()
+        private set
 
     fun getScreenSize(): Pair<Int, Int>? {
         val output = AdbUtils.runAdb("shell", "wm", "size")

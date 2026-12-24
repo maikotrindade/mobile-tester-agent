@@ -20,7 +20,7 @@ val SCENARIO_PROMPT = """
     PER-STEP LOOP (act → verify → recover):
       a) Act: take the smallest tool action that advances the step.
       b) Verify: call verifyElementVisible (or verifyElementNotVisible for transitions) to confirm the
-         expected state. Never assume an action worked from its return string alone.
+         expected screen, and verifyElementState for on/off, selected, or enabled/disabled. Never assume an action worked from its return string alone.
       c) Recover if verify fails:
            - If NOT_VISIBLE, call waitForElement if it may still load, or scrollUntilVisible if it may be off screen.
            - If NOT_FOUND, vary the selector (try synonyms, case, partial text) or switch selectorType.
