@@ -29,6 +29,12 @@ class ScenarioValidationTest {
     }
 
     @Test
+    fun `rejects a time limit that ends the run at once`() {
+        assertEquals(listOf("timeoutSeconds must be a positive number"), good.copy(timeoutSeconds = 0).validate().errors)
+        assertEquals(true, good.copy(timeoutSeconds = 1).validate().valid)
+    }
+
+    @Test
     fun `warns about scenarios that tend to be unreliable`() {
         val steps = listOf("Open the app") + List(10) { "Tap 'Next'" }
         val result = good.copy(steps = steps).validate()
