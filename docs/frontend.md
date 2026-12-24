@@ -31,6 +31,7 @@ Defined in [web/src/App.tsx](../web/src/App.tsx) using `react-router-dom`:
 | Path | Component | Purpose |
 |---|---|---|
 | `/` | [Home](../web/src/pages/home/Home.tsx) | Author scenarios, list saved ones, run tests |
+| `/explore` | [Explore](../web/src/pages/explore/Explore.tsx) | Let the agent look for problems without steps |
 | `/reports` | [Reports](../web/src/pages/reports/Reports.tsx) | Latest run: result, cost, step verdicts, assertions, recording, event timeline, list of runs |
 | `/reports/:runId` | [PastReport](../web/src/pages/reports/PastReport.tsx) | The same report for an earlier run, from [`GET /runs/{runId}`](api.md#get-runs) |
 | `/settings` | [Settings](../web/src/pages/settings/Settings.tsx) | LLM / agent configuration |
@@ -47,6 +48,7 @@ graph LR
     Router --> Main[Routes]
     Router --> Footer[Footer]
     Main --> Home[Home /]
+    Main --> Explore[Explore /explore]
     Main --> Reports[Reports /reports]
     Main --> Settings[Settings /settings]
     Main --> About[About /about]
@@ -71,7 +73,7 @@ Edits save 600 ms after the last change, and at once when the user opens another
 
 ### Running a test
 
-[web/src/run/RunContext.tsx](../web/src/run/RunContext.tsx) owns the run, so it survives navigation. `start()` posts `{ goal, packageName, steps }` to `/api/run-test` with a 3-minute timeout. `packageName` comes from `localStorage` (set in Settings) and is **required**; without it the board links to Settings instead of calling the backend.
+[web/src/run/RunContext.tsx](../web/src/run/RunContext.tsx) owns the run, so it survives navigation. `start()` posts `{ goal, packageName, steps, persona }` to `/api/run-test` with a 3-minute timeout. `packageName` comes from `localStorage` (set in Settings) and is **required**; without it the board links to Settings instead of calling the backend.
 
 The response is the agent's closing summary. [verdicts.ts](../web/src/run/verdicts.ts) reads its `Step N: PASS|FAIL — reason` lines, and each verdict appears on its step. If a step has no verdict, the run is reported as finished without one and the raw summary is shown. Editing or moving a step retires its verdict.
 
@@ -79,9 +81,17 @@ The response is the agent's closing summary. [verdicts.ts](../web/src/run/verdic
 
 While a run is active the Run button becomes **Stop test**, which calls `POST /api/stop-test`. The original `/run-test` request then returns `Test stopped by user`, which ends the run in the UI. If the report says a run is active that this page is not waiting for (after a reload or the 3-minute timeout), the board and the report offer their own Stop button. See [api.md](api.md#post-stop-test).
 
+### Personas and exploration
+
+[PersonaField.tsx](../web/src/run/PersonaField.tsx) lists the personas from `GET /personas`. The choice is kept in `localStorage` under `persona`, applies to scenarios and explorations alike, and is not saved with a scenario.
+
+The Explore page posts `{ goal, packageName, persona, maxActions }` to `/api/explore` through the same `start()`, with a 20-minute timeout. It needs a goal or a persona. The result shows how many problems the agent reported and is never shown as *Passed*. See [api.md](api.md#post-explore).
+
 ### Report polling
 
 `RunProvider` also polls `GET /api/report` (every 5 s, or 2 s during a run). The nav status, the backend status on the run board and the Reports page all read from it. [reportStatus.ts](../web/src/run/reportStatus.ts) picks the word to show: the report's `outcome` when it is `PASSED` or `FAILED`, else its `status`. `completed` means the agent finished, so it is shown as *Finished*, not *Passed*. Step verdicts and [assertions](assertions.md) come from the report too, so they are still there after a reload.
+
+The Reports page also shows what the backend adds to the manifest: crashes and freezes from the system log, the persona, and a note when a run was cut short for going in circles. An exploratory run lists its findings, worst first, each with the evidence behind it ([Findings.tsx](../web/src/pages/reports/Findings.tsx)). Once a run ends, its path can be downloaded as a Maestro flow and its findings as Markdown.
 
 ---
 
@@ -103,7 +113,7 @@ While a run is active the Run button becomes **Stop test**, which calls `POST /a
 | `screenshotsEnabled` | `true` | ✅ |
 | `recordingEnabled` | `false` | ✅ |
 | `apiBaseUrl` | `http://localhost:8080` | (frontend only) |
-| `packageName` | — (must be entered by the user) | (frontend only, used by Home when running tests) |
+| `packageName` | — (must be entered by the user) | (frontend only, used by Home and Explore when starting a run) |
 
 ### Models
 
@@ -198,14 +208,15 @@ web/
     ├── Icon.tsx
     ├── a11y.test.tsx                # axe + keyboard/focus tests
     ├── TopNav.tsx / Footer.tsx      # each with a .module.css
-    ├── run/                         # RunProvider, useRun, verdict parsing
+    ├── run/                         # RunProvider, useRun, personas, verdict parsing
     ├── i18n/
     │   ├── translations.ts          # en / fr dictionaries
     │   ├── useLanguage.ts           # context + hook + storage helpers
     │   └── LanguageContext.tsx      # provider + t() impl
     └── pages/
         ├── home/                    # Home, ScenarioList, StepLine, RunBoard, useDraft, scenarios
-        ├── reports/                 # Reports, PastReport, ReportBody, RunHistory, Timeline, format
+        ├── explore/                 # Explore
+        ├── reports/                 # Reports, PastReport, ReportBody, RunHistory, Findings, Timeline, format
         ├── settings/
         └── about/
 ```

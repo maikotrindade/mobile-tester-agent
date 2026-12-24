@@ -28,6 +28,20 @@ Every tool returns a `String` that begins with one of these tokens:
 
 The LLM is instructed (in the [system prompt](ai-agent.md#system-prompt)) to pattern-match this prefix to decide its next move. Tool authors **must** preserve this convention.
 
+### What an action returns
+
+Tools that act on the screen (`startTestingScenario`, `tap`, `tapByCoordinates`, `inputText`, `goBack`, the swipes and scrolls, `launchAppByPackage`) append what changed since the screen was last read:
+
+```
+TAPPED: (540,2232) on 'Create Post'
+Changed on screen:
++ @e24 [input] "Description" (540,1220)
++ @e25 [button] "Create Post" (540,1990)
+- 14 gone: 'Your story', 'Alice Johnson', …
+```
+
+`+` is new, `~` has a new value or state, `-` is gone. The refs are current, so the agent can act on them without another `perceiveScreen`. When nothing changed, the tool looks once more after 700 ms, then returns `No visible change.`, which after a swipe means the end of the list. New action tools should wrap their result in `UiAutomatorUtils.withChanges(...)`.
+
 ---
 
 ## 2. `MobileTestTools` — the catalog
@@ -50,6 +64,22 @@ Mid-run app switch (e.g. open Settings to toggle airplane mode, return to the ap
 
 ### Discovery
 
+#### `perceiveScreen(): String`
+Lists the current screen, one element per line:
+
+```
+OK: 10 element(s), 1080x2400, com.example.app
+@e1 [input] "Description" value="Hello" (540,1220)
+@e2 [button] "Create Post" (540,1990)
+@e4 [button] "Likes" id=likes disabled (881,213)
+```
+
+A control takes the labels inside it, so a button is one line instead of a box, an icon and a text. Layout boxes and the system bars are left out. The list is cut at 6,000 characters and says how many lines are missing.
+
+`@e2` is a **ref**. Pass it as the selector of `tap` or `inputText` to act on exactly that element, with no text matching. A ref stays with its element for as long as it is on screen, and is never reused: an old ref returns `NOT_FOUND`, it cannot hit something else. When an element cannot be recognised with certainty, for example one of several equal rows after a scroll, it gets a new ref.
+
+The snapshot and the refs live in [ScreenSnapshot.kt](../src/main/kotlin/agent/tool/mobile/test/utils/ScreenSnapshot.kt).
+
 #### `findUiElementsByText(text: String, selectorType: String = "any"): String`
 Searches the current screen for nodes whose `text`, `content-desc`, or `resource-id` contains the given fragment (case-insensitive). When a node matches the whole value, only whole-value matches are returned, so `Home` does not also hit `home_button`. `selectorType` ∈ `{"text", "content-desc", "resource-id", "any"}`. Returns `OK: <n> match(es)` with one `position=<i> '<value>' at (x,y)` line per match, `NOT_FOUND: ...`, or `ERROR: ...` when the screen could not be read.
 
@@ -67,7 +97,7 @@ Helper in [AdbUtils](../src/main/kotlin/agent/tool/mobile/test/utils/AdbUtils.kt
 ### Interaction
 
 #### `tap(text: String, selectorType: String = "any", position: Int = -1): String`
-Preferred tap. Matches inside the same button (its label and its icon) count as one, and when something pressable matches, plain text is ignored. Returns:
+Preferred tap. `text` is a ref (`@e5`) or a selector. Matches inside the same button (its label and its icon) count as one, and when something pressable matches, plain text is ignored. Returns:
 * `TAPPED: (x,y) on '<match>'` on success
 * `NOT_FOUND: no element matches '<text>' (selectorType=<…>)`
 * `AMBIGUOUS: <n> matches for '<text>'` with one `position=<i> '<value>' at (x,y)` line per match. **Nothing is tapped**: the agent picks a position and calls again
@@ -77,13 +107,17 @@ Preferred tap. Matches inside the same button (its label and its icon) count as 
 Fallback when selectors can't find an element. Sends `adb shell input tap`.
 
 #### `inputText(fieldSelector: String, text: String, selectorType: String = "any"): String`
-Taps the input field (using the same selector logic as `tap`), encodes spaces as `%s`, then `adb shell input text`. Auto-calls `hideKeyboard` on success so the next UI query isn't obstructed.
+Taps the field (same selector logic as `tap`), deletes what it holds, types `text`, reads the field back, and hides the keyboard. Returns:
+* `OK: typed '<text>' into '<selector>'`, with `, but the field shows '<other>'` when the app changed it (a phone mask, a length limit)
+* `ERROR: ...` when the tap put no text field in focus, the field stayed empty, or the text has a character `adb shell input text` cannot type (anything but printable ASCII). In that last case nothing is typed
+
+The text is quoted for the device shell, so `& ; $ ' "` and similar are typed as they are. See `TextInput.kt`.
 
 #### `goBack(): String`
 `adb shell input keyevent 4` (KEYCODE_BACK). Returns `OK: pressed back` or `ERROR: ...`.
 
 #### `hideKeyboard(): String`
-Also `KEYCODE_BACK`. **Why not `KEYCODE_ESCAPE`?** On the target device, ESC (111) leaves the keyboard up; BACK (4) dismisses it on first press. Waits 500ms for the keyboard animation to complete before returning, so the next UI query reads a stable layout. Documented inline in [MobileTestTools.kt:230](../src/main/kotlin/agent/tool/mobile/test/MobileTestTools.kt).
+`KEYCODE_BACK`, sent only while a keyboard is showing (`mInputShown` in `dumpsys input_method`), because without one Back leaves the screen. **Why not `KEYCODE_ESCAPE`?** On the target device, ESC (111) leaves the keyboard up; BACK (4) dismisses it on first press. Waits 500ms for the keyboard animation to complete before returning, so the next UI query reads a stable layout.
 
 ---
 
@@ -179,7 +213,6 @@ The `@Tool` methods are thin wrappers — the real work lives in three utility o
 * **`findTarget(text, selectorType, position)`** — the one element an action should hit, or the message that explains why there is none.
 * **`tapMatch(match)`** — `adb shell input tap <cx> <cy>` on it.
 * **`tapByCoordinates(x, y)`** — same, raw coordinates.
-* **`inputTextBySelector(selector, text, selectorType)`** — tap the field, then `adb shell input text` with spaces encoded as `%s` (a quirk of `input text`).
 * **`scrollScreenVertically(distance, durationMs)`** / **`scrollScreenHorizontally(...)`** — adaptive swipe: start coords are 75% or 25% of the screen dimension depending on direction sign, end coords are clamped to the screen.
 * **`getScreenSize()`** — parses `WxH` from `wm size`.
 

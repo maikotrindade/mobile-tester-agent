@@ -9,7 +9,9 @@ export const statusIcon: Record<ReportStatus, IconName> = {
   stopped: 'stop',
 };
 
-export const fileUrl = (runId: string, relative: string) => `/api/runs/${runId}/file?path=${encodeURIComponent(relative)}`;
+export const runUrl = (runId: string, what: string) => `/api/runs/${runId}/${what}`;
+
+export const fileUrl = (runId: string, relative: string) => runUrl(runId, `file?path=${encodeURIComponent(relative)}`);
 
 export const formatTime = (iso: string, language: string) => new Date(iso).toLocaleTimeString(language);
 

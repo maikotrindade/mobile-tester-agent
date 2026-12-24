@@ -112,6 +112,22 @@ Each finding has a title, a severity, the steps to reproduce it, a screenshot, a
 
 Findings can be wrong and two runs differ. Read them before opening issues, and keep exploratory runs out of blocking CI checks.
 
+## `GET /report/flow`
+
+The path of the latest run as a [Maestro](https://maestro.dev) flow, to replay it in CI with no model:
+
+```bash
+curl http://localhost:8080/report/flow > flow.yaml
+maestro test -e TEXT_1="user@example.com" flow.yaml
+```
+
+* Taps use the name or id of the element. One with neither is stored by position, with a comment.
+* What the agent confirmed with `verifyElementVisible` or `verifyElementNotVisible` becomes an assertion.
+* Typed texts are replaced by `TEXT_1`, `TEXT_2`..., because they may hold personal data.
+* Failed actions are left out. Actions with no Maestro match become a comment.
+
+Review the flow before you rely on it. The agent may have taken detours, and a tap on one of several elements with the same name replays on the first. Logs must be enabled during the run, otherwise the answer is `404`.
+
 ## `GET /report/findings`
 
 The findings of the latest report as Markdown, worst first, ready to paste into an issue tracker.
@@ -258,6 +274,7 @@ Each entry has `runId`, `startedAt`, `mode` (`scenario` or `explore`), `scenario
 
 - `GET /runs/{runId}` returns the full manifest, in the same format as `GET /report`.
 - `GET /runs/{runId}/markdown` returns a summary to paste into a pull request or an issue: outcome, cost, steps, assertions and app problems.
+- `GET /runs/{runId}/flow` and `GET /runs/{runId}/findings` work like [`GET /report/flow`](#get-reportflow) and [`GET /report/findings`](#get-reportfindings).
 - `GET /runs/{runId}/file?path=…` returns one of its screenshots or recordings.
 
 ### `GET /runs/compare?baseline={runId}&current={runId}`

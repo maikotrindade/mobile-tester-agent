@@ -1,6 +1,7 @@
 package agent.persona
 
 import agent.tool.mobile.test.utils.AdbUtils
+import kotlin.math.roundToInt
 
 /** What the phone accepted ([applied]) and what it did not ([skipped]), in words for the agent and the log. */
 data class DeviceSetup(val applied: List<String>, val skipped: List<String>)
@@ -32,7 +33,7 @@ class PersonaDevice(private val adb: (List<String>) -> String = { AdbUtils.runAd
             (if (read() == target) applied else skipped) += label
         }
 
-        set("font size ${(persona.fontScale * 100).toInt()}%", persona.fontScale.toString(),
+        set("font size ${(persona.fontScale * 100).roundToInt()}%", persona.fontScale.toString(),
             read = { readSetting("system", "font_scale") { it.toDoubleOrNull()?.toString() } },
             write = { writeSetting("system", "font_scale", it) })
 

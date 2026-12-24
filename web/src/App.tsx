@@ -2,6 +2,7 @@ import { useEffect, useRef } from 'react';
 import './App.css';
 import { BrowserRouter, Link, Routes, Route, useLocation } from 'react-router-dom';
 import Home from './pages/home/Home';
+import Explore from './pages/explore/Explore';
 import Settings from './pages/settings/Settings';
 import Reports from './pages/reports/Reports';
 import PastReport from './pages/reports/PastReport';
@@ -68,6 +69,7 @@ export function Shell() {
       <main id="main" tabIndex={-1}>
         <Routes>
           <Route path="/" element={<Home />} />
+          <Route path="/explore" element={<Explore />} />
           <Route path="/settings" element={<Settings />} />
           <Route path="/reports" element={<Reports />} />
           <Route path="/reports/:runId" element={<PastReport />} />

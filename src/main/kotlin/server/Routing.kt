@@ -4,7 +4,6 @@ import agent.AgentBusyException
 import agent.MobileTestAgent
 import agent.executor.ApiKeys
 import agent.executor.ModelProvider
-import agent.exploration.Findings
 import agent.model.RunOptions
 import agent.persona.Personas
 import agent.reporting.Redactor
@@ -101,13 +100,12 @@ fun Application.configureRouting() {
             }
         }
 
+        get("/report/flow") {
+            call.respondFlow(ReportRecorder.snapshot(), "No report available")
+        }
+
         get("/report/findings") {
-            val report = ReportRecorder.snapshot()
-                ?: return@get call.respondText("No report available", status = HttpStatusCode.NotFound)
-            call.respondText(
-                Findings.toMarkdown(report.packageName, report.persona, report.findings, report.problems),
-                ContentType.Text.Plain
-            )
+            call.respondFindings(ReportRecorder.snapshot(), "No report available")
         }
 
         get("/personas") {

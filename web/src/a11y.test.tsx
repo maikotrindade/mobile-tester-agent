@@ -80,6 +80,10 @@ const catalog = {
   aliases: { Opus47: 'anthropic:claude-opus-4-7' },
 };
 
+const personas = [
+  { id: 'large-text', name: 'Rosa', profile: 'Low vision', goal: 'Read every screen' },
+];
+
 async function show(route: string) {
   await act(async () => {
     render(
@@ -105,11 +109,11 @@ beforeEach(() => {
   window.scrollTo = vi.fn();
   vi.restoreAllMocks();
   serve();
-  vi.spyOn(globalThis, 'fetch').mockImplementation(async () => Response.json(catalog));
+  vi.spyOn(globalThis, 'fetch').mockImplementation(async (url) => Response.json(url === '/api/personas' ? personas : catalog));
 });
 
 describe.each(['en', 'fr'])('accessibility (%s)', (language) => {
-  it.each(['/', '/reports', '/reports/20251231-100000-000', '/reports/gone', '/settings', '/about', '/missing'])('%s has no axe violations', async (route) => {
+  it.each(['/', '/explore', '/reports', '/reports/20251231-100000-000', '/reports/gone', '/settings', '/about', '/missing'])('%s has no axe violations', async (route) => {
     localStorage.setItem('language', language);
     await show(route);
     expect(await violations()).toEqual([]);
@@ -210,6 +214,70 @@ describe('the run history', () => {
   it('says so when a run is no longer kept', async () => {
     await show('/reports/gone');
     expect(screen.getByText(/no longer kept/)).toBeVisible();
+  });
+});
+
+describe('exploring an app', () => {
+  const explore = () => act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Explore' })); });
+
+  it('needs a goal or a persona', async () => {
+    localStorage.setItem('packageName', 'com.example');
+    const post = vi.spyOn(axios, 'post');
+    await show('/explore');
+    await explore();
+    const goal = screen.getByRole('textbox', { name: 'Goal' });
+    expect(goal).toHaveFocus();
+    expect(goal).toBeInvalid();
+    expect(post).not.toHaveBeenCalled();
+    expect(await violations()).toEqual([]);
+  });
+
+  it('sends the persona and reports findings without calling the run passed', async () => {
+    localStorage.setItem('packageName', 'com.example');
+    const post = vi.spyOn(axios, 'post').mockResolvedValue({
+      data: { status: 'completed', summary: 'Goal: REACHED', stuck: false, findings: [], problems: [] },
+    });
+    await show('/explore');
+    fireEvent.change(screen.getByRole('combobox', { name: 'Persona' }), { target: { value: 'large-text' } });
+    await explore();
+    expect(post).toHaveBeenCalledWith(
+      '/api/explore',
+      { goal: 'Read every screen', packageName: 'com.example', persona: 'large-text', maxActions: 30 },
+      { timeout: 1_200_000 },
+    );
+    expect(screen.getAllByText(/no problem reported/).length).toBeGreaterThan(0);
+    expect(screen.queryByText(/Passed/)).toBeNull();
+    expect(await violations()).toEqual([]);
+  });
+
+  it('runs a scenario as the persona chosen before', async () => {
+    localStorage.setItem('packageName', 'com.example');
+    localStorage.setItem('persona', 'large-text');
+    const post = vi.spyOn(axios, 'post').mockResolvedValue({ data: 'Step 1: PASS\nStep 2: PASS' });
+    await show('/');
+    fireEvent.click(screen.getByRole('button', { name: /^Sign in works/ }));
+    await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Run test' })); });
+    expect(post.mock.calls[0][1]).toMatchObject({ persona: 'large-text' });
+  });
+});
+
+describe('an exploratory report', () => {
+  it('lists findings worst first, with crashes and exports', async () => {
+    const finding = {
+      number: 1, title: 'Label is cut', severity: 'MINOR', screen: 'Home', stepsToReproduce: '1. Open',
+      actual: 'Cut', expected: 'Whole', evidence: 'SCREENSHOT', screenshotPath: 'screenshots/1.png',
+    };
+    serve({
+      ...manifest, mode: 'explore', persona: 'large-text', stuck: true, finalOutput: 'Goal: REACHED',
+      findings: [finding, { ...finding, number: 2, title: 'Save crashes', severity: 'BLOCKER', evidence: 'CRASH' }],
+      problems: [{ kind: 'crash', id: 'crash-1', detail: 'boom' }],
+    });
+    await show('/reports');
+    const list = screen.getByRole('region', { name: 'Findings (2)' });
+    expect(within(list).getAllByRole('heading', { level: 3 }).map((h) => h.textContent)).toEqual(['Save crashes', 'Label is cut']);
+    expect(screen.getByRole('region', { name: 'Crashes and freezes' })).toHaveTextContent('The app crashed boom');
+    expect(screen.getByRole('link', { name: 'Download as a Maestro flow' })).toHaveAttribute('href', '/api/runs/20260101-100000-000/flow');
+    expect(await violations()).toEqual([]);
   });
 });
 
