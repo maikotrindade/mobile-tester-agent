@@ -1,6 +1,5 @@
 package agent.tool.mobile.health
 
-import agent.tool.mobile.test.utils.AdbUtils
 import agent.tool.mobile.test.utils.UiAutomatorUtils
 import ai.koog.agents.core.tools.annotations.LLMDescription
 import ai.koog.agents.core.tools.annotations.Tool
@@ -34,11 +33,7 @@ class AppHealthTools : ToolSet {
         val xml = UiAutomatorUtils.dumpUiHierarchyRaw()
         if (xml.startsWith("ERROR:")) return xml
         val root = UiTree.parse(xml) ?: return "ERROR: could not read the UI hierarchy"
-        val (width, height) = UiAutomatorUtils.getScreenSize() ?: return "ERROR: could not read screen size"
-        // The last number wins: `wm density` prints the override after the physical density.
-        val density = Regex("\\d+").findAll(AdbUtils.runAdb("shell", "wm", "density")).lastOrNull()?.value?.toIntOrNull()
-        if (density == null || density <= 0) return "ERROR: could not read screen density"
-        val issues = AccessibilityAudit.audit(root, density, width, height)
+        val issues = AccessibilityAudit.auditCurrentScreen(root) ?: return "ERROR: could not read screen size or density"
         if (issues.isEmpty()) return "OK: no issue found"
         return "OK: ${issues.size} issue(s): ${AccessibilityAudit.describe(issues)}"
     }

@@ -42,8 +42,6 @@ Design around these. They come from the backend's code and are not visible in it
 
 | Limit | Consequence |
 |---|---|
-| A screen containing the word `Error` (capital E) cannot be read | The agent sees an empty screen: visible things look missing, and "not visible" checks pass wrongly. Check failure screens with `expect`, which is not affected |
-| `&`, `<`, `>`, `"` and `'` are escaped in the screen data | Match a fragment without them: `Terms`, not `Terms & Conditions` |
 | `inputText` adds to a field and cannot clear it | Start from an empty field |
 | Text goes through the device shell | Type plain ASCII letters, digits, spaces, `@`, `.`, `-`, `_`. Avoid `& ; ( ) < > \| $ ' "` and accents |
 | `inputText` presses Back to close the keyboard | With no keyboard showing, it leaves the screen. Set `show_ime_with_hard_keyboard 1` on emulators |

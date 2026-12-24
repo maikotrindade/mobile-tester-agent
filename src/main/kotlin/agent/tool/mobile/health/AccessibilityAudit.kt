@@ -1,5 +1,7 @@
 package agent.tool.mobile.health
 
+import agent.tool.mobile.test.utils.AdbUtils
+import agent.tool.mobile.test.utils.UiAutomatorUtils
 import org.w3c.dom.Element
 import kotlin.math.roundToInt
 
@@ -21,6 +23,15 @@ object AccessibilityAudit {
     private const val MIN_TARGET_DP = 48
     /** A control this large is a container or a full-screen canvas, not a button missing its label. */
     private const val CONTAINER_SHARE = 0.4
+
+    /** [audit] with the size and density of the connected phone, or null when they cannot be read. */
+    fun auditCurrentScreen(root: Element): List<AccessibilityIssue>? {
+        val (width, height) = UiAutomatorUtils.getScreenSize() ?: return null
+        // The last number wins: `wm density` prints the override after the physical density.
+        val density = Regex("\\d+").findAll(AdbUtils.runAdb("shell", "wm", "density")).lastOrNull()?.value?.toIntOrNull()
+        if (density == null || density <= 0) return null
+        return audit(root, density, width, height)
+    }
 
     fun audit(root: Element, densityDpi: Int, screenWidth: Int, screenHeight: Int): List<AccessibilityIssue> {
         val screen = Bounds(0, 0, screenWidth, screenHeight)
