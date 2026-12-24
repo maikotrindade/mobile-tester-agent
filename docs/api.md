@@ -66,6 +66,8 @@ The format is enforced by the system prompt — see [ai-agent.md](ai-agent.md#sy
 | `400 Bad Request` | `packageName` blank | `Missing packageName` |
 | `400 Bad Request` | `steps` empty | `Missing steps` |
 | `400 Bad Request` | `persona` is not a known id | `Unknown persona: <id>` |
+| `400 Bad Request` | A step is blank, or `packageName` is not a package name | `Step 2 is blank`, `Invalid packageName: …` |
+| `400 Bad Request` | The body is not valid JSON or misses a field | `Invalid request body: <reason>` |
 | `409 Conflict` | Another run is in progress | `A test is already running` |
 | `500 Internal Server Error` | Agent throws | `Error: <ExceptionClass>: <message>` |
 
@@ -140,6 +142,18 @@ With a persona, the run:
 3. Puts every setting back when the run ends, fails or is stopped, and when the server shuts down.
 
 A setting whose current value cannot be read is left alone. If the server is killed outright (`kill -9`, power loss) during a run, the settings stay changed: put them back in the phone's settings.
+
+---
+
+## `POST /validate-test`
+
+Checks a scenario without a device or an LLM. Takes the same body as `POST /run-test` and answers `200 OK`:
+
+```json
+{ "valid": true, "errors": [], "warnings": ["The last step checks nothing; end on a visible result"] }
+```
+
+`/run-test` refuses a scenario with `errors`. `warnings` do not stop a run; they point at what makes runs unreliable.
 
 ---
 
