@@ -13,6 +13,7 @@
 | `setup` | no | backend | `clearData: true` wipes the app's data before the run. `grantPermissions` lists permissions to grant, so no dialog appears |
 | `persona` | no | backend | Id from `GET /personas`. Runs with that persona's phone settings |
 | `secrets` | no | backend | Values to mask in the report and logs. The LLM still sees them, and screenshots are not masked |
+| `budget` | no | `benchmark.py` | What a good run costs: `seconds`, `tokens`, `toolCalls` |
 | `covers` | no | people, maintainer skill | Source files the journey depends on |
 
 The backend ignores fields it does not know, so the file is also a valid request body:
