@@ -91,6 +91,7 @@ Detailed design lives in [docs/](docs/):
 | [HTTP API](docs/api.md) | `POST /run-test`, `POST /stop-test`, `POST /config`, payloads and errors |
 | [AI Agent](docs/ai-agent.md) | Strategy graph, system prompt, LLM executors |
 | [Tools](docs/tools.md) | Full `MobileTestTools` catalog and ADB/UiAutomator utilities |
+| [AI Skills](docs/ai-skills.md) | Skills for Claude, Codex, Gemini and Grok that write and maintain E2E tests |
 | [Frontend (web)](docs/frontend.md) | React 19 + Vite dashboard, theming, i18n, Firestore |
 | [Dependencies](docs/dependencies.md) | Every third-party library used in backend and frontend |
 

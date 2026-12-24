@@ -39,4 +39,8 @@ out/
 .env
 
 ### Claude ###
-.claude/
+.claude/*
+!.claude/skills
+
+### E2E runner evidence ###
+/e2e/results/

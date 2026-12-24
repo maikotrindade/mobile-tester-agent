@@ -20,14 +20,15 @@ object TestingStrategy {
 
         edge(nodeStart forwardTo nodeCallLLM)
 
-        edge(
-            (nodeCallLLM forwardTo nodeFinish)
-                    onTextMessage { true }
-        )
-
+        // Tool-call edges come first: a reply can hold both text and tool calls, and the first match wins.
         edge(
             (nodeCallLLM forwardTo nodeExecuteToolMultiple)
                     onToolCalls { true }
+        )
+
+        edge(
+            (nodeCallLLM forwardTo nodeFinish)
+                    onTextMessage { true }
         )
 
         edge(
