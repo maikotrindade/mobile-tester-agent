@@ -16,6 +16,7 @@ import agent.strategy.TestingStrategy
 import agent.tool.mobile.health.AppHealthTools
 import agent.tool.mobile.health.CrashMonitor
 import agent.tool.mobile.health.LoopGuard
+import agent.tool.mobile.test.DialogTools
 import agent.tool.mobile.test.GestureTools
 import agent.tool.mobile.test.MobileTestTools
 import agent.tool.mobile.test.WaitTools
@@ -122,6 +123,7 @@ object MobileTestAgent {
             tools(MobileTestTools())
             tools(WaitTools())
             tools(GestureTools())
+            tools(DialogTools())
             tools(AppHealthTools())
             if (exploring) tools(ExplorationTools())
         }

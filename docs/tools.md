@@ -176,7 +176,22 @@ Defined in [GestureTools.kt](../src/main/kotlin/agent/tool/mobile/test/GestureTo
 
 ---
 
-## 2c. `AppHealthTools` — crashes, ANRs and accessibility
+## 2c. `DialogTools` — system dialogs
+
+Defined in [DialogTools.kt](../src/main/kotlin/agent/tool/mobile/test/DialogTools.kt).
+
+#### `handleDialog(action = "read"): String`
+Finds a permission request, a crash or "not responding" dialog, or a standard Android alert by the ids of its buttons, so it works in every language.
+
+* `read` returns `OK: dialog '<text>' with buttons '<a>', '<b>'`.
+* `accept` presses the best "yes": for a permission, "While using the app" before "Allow all"; for a frozen app, "Wait".
+* `dismiss` presses "Don't allow", "Cancel" or "Close app".
+
+Returns `NOT_FOUND` when no such dialog is open. A dialog the app draws itself, as Compose does, has no known ids: use `tap`.
+
+---
+
+## 2d. `AppHealthTools` — crashes, ANRs and accessibility
 
 Defined in [agent/tool/mobile/health/](../src/main/kotlin/agent/tool/mobile/health/).
 
