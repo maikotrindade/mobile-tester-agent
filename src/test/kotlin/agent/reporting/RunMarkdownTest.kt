@@ -1,6 +1,9 @@
 package agent.reporting
 
 import agent.assertion.AssertionResult
+import agent.exploration.Evidence
+import agent.exploration.Finding
+import agent.exploration.Severity
 import kotlin.test.Test
 import kotlin.test.assertContains
 import kotlin.test.assertFalse
@@ -30,8 +33,20 @@ class RunMarkdownTest {
     }
 
     @Test
+    fun `lists the findings of an exploration, worst first`() {
+        val minor = Finding(1, "Label cut", Severity.MINOR, "Home", "1. Open", "cut", "whole", Evidence.SCREENSHOT)
+        val page = manifest("id").apply {
+            findings += listOf(minor, minor.copy(number = 2, title = "Save | crashes", severity = Severity.BLOCKER))
+        }.toMarkdown()
+        assertContains(
+            page,
+            "| BLOCKER | Save \\| crashes | Home | cut | whole | SCREENSHOT |\n| MINOR | Label cut | Home | cut | whole | SCREENSHOT |\n"
+        )
+    }
+
+    @Test
     fun `leaves out what the run does not have`() {
         val page = manifest("id").toMarkdown()
-        listOf("Assertions", "Persona", "Score", "Error", "Tool calls\n").forEach { assertFalse(it in page, it) }
+        listOf("Assertions", "Findings", "Persona", "Score", "Error", "Tool calls\n").forEach { assertFalse(it in page, it) }
     }
 }

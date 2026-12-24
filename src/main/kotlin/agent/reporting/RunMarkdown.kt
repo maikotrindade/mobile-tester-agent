@@ -29,6 +29,12 @@ fun ReportManifest.toMarkdown(): String = buildString {
         appendLine("\n## Logged by Android\n")
         problems.forEach { appendLine("- ${plain(it.kind)}: ${plain(it.detail)}") }
     }
+    if (findings.isNotEmpty()) {
+        appendLine("\n## Findings\n\n| Severity | Finding | Screen | Actual | Expected | Evidence |\n|---|---|---|---|---|---|")
+        findings.sortedBy { it.severity }.forEach {
+            appendLine("| ${it.severity} | ${plain(it.title)} | ${plain(it.screen)} | ${plain(it.actual)} | ${plain(it.expected)} | ${it.evidence} |")
+        }
+    }
     if (toolCalls.isNotEmpty()) {
         appendLine("\n## Tool calls\n")
         toolCalls.entries.sortedByDescending { it.value }.forEach { appendLine("- ${plain(it.key)}: ${it.value}") }
