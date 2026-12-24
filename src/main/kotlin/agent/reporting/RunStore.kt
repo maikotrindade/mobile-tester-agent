@@ -71,7 +71,7 @@ class RunStore(private val root: File) {
     fun closeInterrupted() {
         list().filter { it.status == "running" }.forEach {
             it.status = "failed"
-            it.outcome = Outcome.INCONCLUSIVE
+            if (it.mode != "explore") it.outcome = Outcome.INCONCLUSIVE
             it.error = "The backend stopped during this run"
             File(root, "${it.runId}/$MANIFEST").writeText(PRETTY.encodeToString(ReportManifest.serializer(), it))
         }
