@@ -1,167 +1,187 @@
-html {
-  scrollbar-gutter: stable;
-  overflow-y: scroll;
-}
+/*
+THESIS: A scenario is a timetable. Steps are stops on one line, and the verdict arrives at the stop it belongs to. Refuses the dashboard of nested cards.
+OWN-WORLD: Swiss railway print and signage. Poster yellow, ink and white by day; station-sign blue with the same yellow by night. One legible sans, thick lines, numbered stops, a dark departure board.
+STORY: Write the goal, list the stops, check the board, run. Read what passed, what failed, and why.
+FIRST VIEWPORT: Yellow masthead. Scenario index left, open scenario right: goal at headline size, the line of steps below, the departure board pinned to the bottom with Run at its right edge.
+FORM: Railway timetable; list position 6; staging: document plus pinned board; seed ec7ed074.
+*/
+@import '@fontsource-variable/atkinson-hyperlegible-next';
+@import '@fontsource-variable/atkinson-hyperlegible-mono';
 
 :root {
-  font-family: 'Inter', 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
-  line-height: 1.5;
-  font-weight: 400;
+  --font: 'Atkinson Hyperlegible Next Variable', 'Helvetica Neue', Arial, sans-serif;
+  --mono: 'Atkinson Hyperlegible Mono Variable', ui-monospace, Menlo, Consolas, monospace;
 
-  font-synthesis: none;
-  text-rendering: optimizeLegibility;
-  -webkit-font-smoothing: antialiased;
-  -moz-osx-font-smoothing: grayscale;
+  --signal: #ffd21f;
+  --signal-hover: #ffe270;
+  --on-signal: #12151c;
 
-  /* Light theme (default) */
-  --color-bg: #eef2f6;
-  --color-surface: #ffffff;
-  --color-surface-alt: #f5f7fa;
-  --color-surface-muted: #eaeef3;
+  --bg: #eef1f5;
+  --surface: #ffffff;
+  --ink: #12151c;
+  --muted: #4a5160;
+  --rule: #d3d9e2;
+  --control: #747d8e;
+  --link: #1446b8;
+  --hover: #e3eafb;
+  --line: #12151c;
 
-  --color-border: #d8dee6;
-  --color-border-strong: #c2cad6;
+  --band: var(--signal);
+  --band-ink: #12151c;
+  --band-current: #12151c;
+  --band-current-ink: #ffd21f;
+  --band-hover: #f0bf00;
+  --band-edge: transparent;
 
-  --color-text: #1a2332;
-  --color-text-muted: #4a5568;
-  --color-text-subtle: #6b7785;
+  --board: #12151c;
+  --board-ink: #ffffff;
+  --board-muted: #c3cad8;
+  --board-bad: #ffb3b9;
 
-  --color-primary: #2c5282;
-  --color-primary-hover: #1e3a5f;
-  --color-primary-soft: #e6eef5;
-  --color-primary-border: #b6c8db;
-  --color-primary-contrast: #ffffff;
+  --ok: #12653a;
+  --ok-soft: #dcf1e4;
+  --bad: #b01c2e;
+  --bad-soft: #fce4e6;
+  --warn: #7a4b00;
+  --warn-soft: #fff0c7;
 
-  --color-accent: #3a6ea5;
-  --color-danger: #8a3838;
-  --color-danger-soft: #f1dada;
-  --color-success: #2f5d3a;
-  --color-success-soft: #dbe7de;
+  --focus: #1446b8;
+  --radius: 4px;
+  --ease: cubic-bezier(0.16, 1, 0.3, 1);
 
-  --color-focus-ring: rgba(44, 82, 130, 0.18);
-
-  --shadow-sm: 0 1px 2px rgba(26, 35, 50, 0.04);
-  --shadow-md: 0 2px 6px rgba(26, 35, 50, 0.06);
-  --shadow-lg: 0 4px 12px rgba(26, 35, 50, 0.08);
-
-  --radius-sm: 4px;
-  --radius-md: 6px;
-  --radius-lg: 8px;
-
-  color: var(--color-text);
-  background-color: var(--color-bg);
   color-scheme: light;
 }
 
-[data-theme="dark"] {
-  --color-bg: #0f1620;
-  --color-surface: #1a2332;
-  --color-surface-alt: #212c3d;
-  --color-surface-muted: #2a3648;
+[data-theme='dark'] {
+  --bg: #0d1533;
+  --surface: #152047;
+  --ink: #f3f5fc;
+  --muted: #b4bedb;
+  --rule: #2c3a6e;
+  --control: #7f8cb8;
+  --link: #a3c0ff;
+  --hover: #24336b;
+  --line: #f3f5fc;
 
-  --color-border: #2f3b4e;
-  --color-border-strong: #3d4a60;
+  --band: #152047;
+  --band-ink: #f3f5fc;
+  --band-current: #ffd21f;
+  --band-current-ink: #12151c;
+  --band-hover: #24336b;
+  --band-edge: #ffd21f;
 
-  --color-text: #e4e9f0;
-  --color-text-muted: #a8b2c1;
-  --color-text-subtle: #7e889a;
+  --board: #060a1c;
+  --board-muted: #b4bedb;
 
-  --color-primary: #6a9bd1;
-  --color-primary-hover: #8ab3df;
-  --color-primary-soft: #233246;
-  --color-primary-border: #3d557a;
-  --color-primary-contrast: #0f1620;
+  --ok: #7fe0a8;
+  --ok-soft: #12403a;
+  --bad: #ffa6ad;
+  --bad-soft: #4a1c3a;
+  --warn: #ffd880;
+  --warn-soft: #40361f;
 
-  --color-accent: #6a9bd1;
-  --color-danger: #d68c8c;
-  --color-danger-soft: #3a2424;
-  --color-success: #8fbf9b;
-  --color-success-soft: #1f2f24;
-
-  --color-focus-ring: rgba(106, 155, 209, 0.25);
-
-  --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.3);
-  --shadow-md: 0 2px 6px rgba(0, 0, 0, 0.35);
-  --shadow-lg: 0 4px 12px rgba(0, 0, 0, 0.45);
+  --focus: #a3c0ff;
 
   color-scheme: dark;
 }
 
-* {
-  margin: 0;
-  padding: 0;
+*,
+*::before,
+*::after {
   box-sizing: border-box;
-}
-
-html, body {
   margin: 0;
   padding: 0;
+}
+
+html {
+  overflow-y: scroll;
+  scroll-padding-top: 4rem;
+  /* Keeps focused fields clear of the pinned departure board. */
+  scroll-padding-bottom: 11rem;
+}
+
+body {
   min-height: 100vh;
-  background-color: var(--color-bg);
-  color: var(--color-text);
-  font-family: 'Inter', 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
-  transition: background-color 0.2s ease, color 0.2s ease;
+  background: var(--bg);
+  color: var(--ink);
+  font-family: var(--font);
+  font-size: 1rem;
+  line-height: 1.5;
 }
 
-a {
-  font-weight: 500;
-  color: var(--color-primary);
-  text-decoration: none;
-}
-
-a:hover {
-  color: var(--color-primary-hover);
-  text-decoration: underline;
-}
-
-h1, h2, h3, h4, h5, h6 {
-  color: var(--color-text);
-  font-weight: 600;
+h1,
+h2,
+h3 {
+  line-height: 1.2;
+  font-weight: 700;
   letter-spacing: -0.01em;
+  text-wrap: balance;
 }
 
 h1 {
   font-size: 1.75rem;
-  line-height: 1.2;
-  margin-bottom: 1.25rem;
 }
 
-p {
-  margin-bottom: 0.75rem;
-  color: var(--color-text-muted);
+h2 {
+  font-size: 1.25rem;
+}
+
+h3 {
+  font-size: 1rem;
+}
+
+a {
+  color: var(--link);
+  text-underline-offset: 0.2em;
+}
+
+a:hover {
+  text-decoration-thickness: 2px;
+}
+
+button,
+input,
+textarea,
+select {
+  font: inherit;
+  color: inherit;
 }
 
 button {
-  border-radius: var(--radius-md);
-  border: 1px solid var(--color-primary);
-  padding: 0.55rem 1rem;
-  font-size: 0.9rem;
-  font-weight: 500;
-  font-family: inherit;
-  background-color: var(--color-primary);
-  color: var(--color-primary-contrast);
   cursor: pointer;
-  transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease;
 }
 
-button:hover:not(:disabled) {
-  background-color: var(--color-primary-hover);
-  border-color: var(--color-primary-hover);
+ol,
+ul {
+  list-style: none;
 }
 
-button:focus,
-button:focus-visible {
-  outline: 2px solid var(--color-primary);
+code {
+  font-family: var(--mono);
+  font-size: 0.95em;
+}
+
+:focus-visible {
+  outline: 3px solid var(--focus);
   outline-offset: 2px;
 }
 
-button:disabled {
-  background-color: var(--color-border);
-  border-color: var(--color-border);
-  color: var(--color-text-subtle);
-  cursor: not-allowed;
+/* Headings and regions that only receive focus from script. */
+[tabindex='-1']:focus {
+  outline: none;
 }
 
-input, textarea, select {
-  font-family: inherit;
+::selection {
+  background: var(--signal);
+  color: var(--on-signal);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation: none !important;
+    transition: none !important;
+    scroll-behavior: auto !important;
+  }
 }

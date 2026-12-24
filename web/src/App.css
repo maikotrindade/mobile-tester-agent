@@ -1,27 +1,42 @@
 #root {
   display: flex;
   flex-direction: column;
-  align-items: center;
   min-height: 100vh;
+}
+
+main {
+  flex: 1;
   width: 100%;
-  background-color: var(--color-bg);
+  max-width: 80rem;
+  margin: 0 auto;
+  padding: 2rem 1.5rem 3rem;
 }
 
-main, .page {
-  width: 100%;
-  display: flex;
-  justify-content: center;
-  padding: 24px 24px 40px;
+.page {
+  display: grid;
+  gap: 1.5rem;
+  justify-items: start;
 }
 
-@media (max-width: 768px) {
-  main, .page {
-    padding: 16px 12px 32px;
-  }
+.skipLink {
+  position: absolute;
+  top: 0.5rem;
+  left: 0.5rem;
+  z-index: 10;
+  padding: 0.75rem 1rem;
+  border-radius: var(--radius);
+  background: var(--ink);
+  color: var(--surface);
+  font-weight: 600;
+  transform: translateY(-200%);
 }
 
-@media (max-width: 480px) {
-  main, .page {
-    padding: 12px 8px 24px;
+.skipLink:focus {
+  transform: none;
+}
+
+@media (max-width: 40rem) {
+  main {
+    padding: 1.25rem 1rem 2rem;
   }
 }

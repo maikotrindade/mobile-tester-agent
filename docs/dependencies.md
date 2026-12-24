@@ -59,7 +59,8 @@ Built with **Node 24.15+** and **TypeScript 6.0**.
 | **[react-router-dom](https://reactrouter.com/)** | `^7.18.8` | Client-side routing (`/`, `/settings`, `/about`)                                                                                     |
 | **[axios](https://axios-http.com/)**             | `^1.23.0` | HTTP client used to POST `/api/run-test` with a 3-min timeout and Axios-aware error handling                                         |
 | **[Firebase](https://firebase.google.com/)**     | `^13.5.1` | Firestore — persists user-authored test scenarios for live sync across reloads. Initialised in [firebase.ts](../web/src/firebase.ts) |
-| **[mermaid](https://mermaid.js.org/)**           | `^13.0.0` | Renders the architecture diagram on the About page; re-initialised with theme-aware palette colours                                  |
+| **[Atkinson Hyperlegible](https://fontsource.org/fonts/atkinson-hyperlegible-next)** | `^5.3.1` | Self-hosted interface and code fonts (Next + Mono) that keep similar characters distinct |
+| **[axe-core](https://github.com/dequelabs/axe-core)** *(dev)* | `^4.14.1` | Accessibility checks for every route in `web/src/a11y.test.tsx` |
 
 ### Dev dependencies
 

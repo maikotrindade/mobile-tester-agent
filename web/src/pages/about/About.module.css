@@ -1,141 +1,152 @@
-.container {
-  background-color: var(--color-surface);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-lg);
-  padding: 28px 32px;
-  width: 100%;
-  max-width: 1400px;
-  box-shadow: var(--shadow-sm);
-}
-
-.container h1 {
-  font-size: 1.6rem;
-  font-weight: 600;
-  text-align: left;
-  color: var(--color-text);
-  margin-bottom: 12px;
-  padding-bottom: 16px;
-  border-bottom: 1px solid var(--color-border);
+.page {
+  display: grid;
+  gap: 2.5rem;
 }
 
 .lead {
-  color: var(--color-text-muted);
+  max-width: 65ch;
+  margin-top: 0.75rem;
+  font-size: 1.125rem;
+}
+
+.architecture {
+  padding: 1.75rem 2rem 2rem;
+  border-radius: var(--radius);
+  background: var(--surface);
+}
+
+.intro {
+  max-width: 65ch;
+  margin-top: 0.5rem;
+  color: var(--muted);
+}
+
+.flow {
+  margin-top: 1.5rem;
+}
+
+.flow > li {
+  position: relative;
+  padding: 0 0 1.75rem 2.75rem;
+}
+
+.flow > li:last-child {
+  padding-bottom: 0;
+}
+
+/* Line, then stop. */
+.flow > li::before {
+  content: '';
+  position: absolute;
+  top: 0.75rem;
+  bottom: -0.75rem;
+  left: 0.5625rem;
+  width: 6px;
+  background: var(--line);
+}
+
+.flow > li:last-child::before {
+  display: none;
+}
+
+.flow > li::after {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 1.5rem;
+  height: 1.5rem;
+  border: 5px solid var(--line);
+  border-radius: 50%;
+  background: var(--surface);
+}
+
+.flow h3 {
+  font-size: 1.125rem;
+}
+
+.flow p {
+  max-width: 65ch;
+  color: var(--muted);
+}
+
+.branches {
+  display: grid;
+  gap: 1rem;
   margin-top: 1rem;
-  margin-bottom: 1.75rem;
+}
+
+.branches > li {
+  position: relative;
+}
+
+/* The branch leaves the main line in signal yellow, edged so it reads on white. */
+.branches > li::before {
+  content: '';
+  position: absolute;
+  top: 0.5rem;
+  left: -2rem;
+  width: 1.625rem;
+  height: 0.625rem;
+  border: 2px solid var(--line);
+  border-left: 0;
+  border-radius: 0 0.3125rem 0.3125rem 0;
+  background: var(--signal);
+}
+
+.branches h4 {
   font-size: 1rem;
-  line-height: 1.55;
+  font-weight: 700;
 }
 
-.card {
-  background-color: var(--color-surface-alt);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-md);
-  padding: 18px;
-  margin-bottom: 14px;
+.columns {
+  display: grid;
+  grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
+  gap: 2.5rem;
 }
 
-.card h3 {
-  margin-top: 0;
-  margin-bottom: 8px;
-  font-size: 1rem;
-  font-weight: 600;
-  color: var(--color-text);
-  display: flex;
-  align-items: center;
-  gap: 8px;
+.columns > section {
+  display: grid;
+  gap: 0.75rem;
+  align-content: start;
+  justify-items: start;
+  padding-top: 1.25rem;
+  border-top: 4px solid var(--line);
 }
 
-.card p {
-  color: var(--color-text-muted);
-  font-size: 0.9rem;
-  margin-bottom: 12px;
+.columns p {
+  max-width: 65ch;
 }
 
-.card:last-child {
-  margin-bottom: 0;
+.platforms {
+  width: 100%;
 }
 
-.diagram {
-  background-color: var(--color-surface-alt);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-md);
-  padding: 20px;
-  overflow-x: auto;
+.platforms > div {
+  padding: 0.625rem 0;
+  border-bottom: 1px solid var(--rule);
 }
 
-.diagram :global(.mermaid) {
-  display: flex;
-  justify-content: center;
-  font-family: inherit;
+.platforms dt {
+  font-weight: 700;
 }
 
-.inline {
-  background-color: var(--color-surface-muted);
-  padding: 0.15rem 0.4rem;
-  border-radius: var(--radius-sm);
-  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas,
-    'Liberation Mono', 'Courier New', monospace;
-  color: var(--color-text);
-  border: 1px solid var(--color-border);
-  font-size: 0.85em;
+.platforms dd {
+  color: var(--muted);
 }
 
-.btns {
-  display: flex;
-  gap: 10px;
-  flex-wrap: wrap;
-  margin-top: 12px;
-}
-
-.btns a {
-  text-decoration: none;
-  color: var(--color-primary-contrast);
-}
-
-.btns a:hover {
-  text-decoration: none;
-  color: var(--color-primary-contrast);
-}
-
-@media (max-width: 968px) {
-  .container {
-    padding: 20px;
+@media (max-width: 48rem) {
+  .columns {
+    grid-template-columns: minmax(0, 1fr);
   }
 
-  .container h1 {
-    font-size: 1.4rem;
-  }
-
-  .lead {
-    font-size: 0.95rem;
+  .architecture {
+    padding: 1.25rem 1rem;
   }
 }
 
-@media (max-width: 768px) {
-  .container {
-    padding: 16px;
-    border-radius: var(--radius-md);
-  }
-
-  .container h1 {
-    font-size: 1.3rem;
-  }
-
-  .card {
-    padding: 14px;
-  }
-
-  .diagram {
-    padding: 14px;
-  }
-}
-
-@media (max-width: 480px) {
-  .container {
-    padding: 12px;
-  }
-
-  .container h1 {
-    font-size: 1.2rem;
+@media (forced-colors: active) {
+  .flow > li::before {
+    background: CanvasText;
   }
 }

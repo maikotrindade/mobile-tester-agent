@@ -1,18 +1,24 @@
 .footer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0.5rem 2rem;
   width: 100%;
-  text-align: center;
-  padding: 1rem 1.5rem;
-  margin-top: auto;
-  font-size: 0.82rem;
-  color: var(--color-text-subtle);
-  background-color: var(--color-surface);
-  border-top: 1px solid var(--color-border);
+  max-width: 80rem;
+  margin: 0 auto;
+  padding: 1rem 1.5rem 1.5rem;
+  color: var(--muted);
+  font-size: 0.9375rem;
 }
 
 .footer a {
-  color: var(--color-primary);
+  /* Comfortable pointer target without changing the line. */
+  padding-block: 0.25rem;
 }
 
-.footer a:hover {
-  color: var(--color-primary-hover);
+@media (max-width: 40rem) {
+  .footer {
+    padding-inline: 1rem;
+  }
 }

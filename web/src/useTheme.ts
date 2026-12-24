@@ -1,25 +1,44 @@
-import { useEffect, useState } from 'react';
+import { useSyncExternalStore } from 'react';
 
 export type Theme = 'light' | 'dark';
 
 const STORAGE_KEY = 'theme';
+const listeners = new Set<() => void>();
 
-function getInitialTheme(): Theme {
-  if (typeof window === 'undefined') return 'light';
-  const stored = localStorage.getItem(STORAGE_KEY) as Theme | null;
-  if (stored === 'light' || stored === 'dark') return stored;
-  return window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+const systemQuery = () => window.matchMedia?.('(prefers-color-scheme: dark)');
+
+function storedTheme(): Theme | null {
+  const stored = localStorage.getItem(STORAGE_KEY);
+  return stored === 'light' || stored === 'dark' ? stored : null;
+}
+
+function currentTheme(): Theme {
+  return storedTheme() ?? (systemQuery()?.matches ? 'dark' : 'light');
+}
+
+function apply() {
+  document.documentElement.setAttribute('data-theme', currentTheme());
+  listeners.forEach((notify) => notify());
+}
+
+function subscribe(notify: () => void) {
+  listeners.add(notify);
+  // Follows the system until the user picks a theme.
+  const query = systemQuery();
+  query?.addEventListener('change', apply);
+  return () => {
+    listeners.delete(notify);
+    query?.removeEventListener('change', apply);
+  };
 }
 
 export function useTheme() {
-  const [theme, setTheme] = useState<Theme>(getInitialTheme);
+  const theme = useSyncExternalStore(subscribe, currentTheme);
 
-  useEffect(() => {
-    document.documentElement.setAttribute('data-theme', theme);
-    localStorage.setItem(STORAGE_KEY, theme);
-  }, [theme]);
-
-  const toggleTheme = () => setTheme(prev => (prev === 'light' ? 'dark' : 'light'));
+  const toggleTheme = () => {
+    localStorage.setItem(STORAGE_KEY, theme === 'light' ? 'dark' : 'light');
+    apply();
+  };
 
   return { theme, toggleTheme };
 }

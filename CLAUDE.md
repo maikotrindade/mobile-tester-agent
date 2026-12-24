@@ -46,7 +46,7 @@ docs/                          # Source of truth for design + API docs
 - **React 19 + react-router-dom 7** on **Vite 8 + TypeScript 6.0**
 - **axios** for `POST /run-test` and `POST /stop-test`, native `fetch` for `/config`
 - **Firebase Firestore** for scenario persistence
-- **mermaid** for architecture diagram on About page
+- Design system in [DESIGN.md](DESIGN.md), product context in [PRODUCT.md](PRODUCT.md); WCAG 2.2 AA is required in both themes
 - Vite dev server proxies `/api/*` → `http://localhost:8080`
 
 ## LLM executors
@@ -94,7 +94,7 @@ cd web && npm run lint              # ESLint
 ## Adding things
 
 - **New `@Tool`** — add a method to `MobileTestTools` with `@Tool` + `@LLMDescription`. Koog reflection picks it up; no registry edits needed. Return a status-prefixed string.
-- **New executor** — implement `ExecutorInfo` in `agent/executor/`, then add a `when`-branch in `MobileTesterConfigAPI.toMobileConfig()` and (optionally) an `<option>` in `web/src/pages/settings/Settings.tsx`.
+- **New executor** — implement `ExecutorInfo` in `agent/executor/`, then add a `when`-branch in `MobileTesterConfigAPI.toMobileConfig()` and (optionally) an entry in `MODELS` in `web/src/pages/settings/Settings.tsx`.
 
 ## Related repos
 
