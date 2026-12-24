@@ -150,6 +150,28 @@ describe('a run this page is not waiting for', () => {
   });
 });
 
+describe('an exploratory report', () => {
+  it('lists findings worst first, with crashes and exports', async () => {
+    const finding = {
+      number: 1, title: 'Label is cut', severity: 'MINOR', screen: 'Home', stepsToReproduce: '1. Open',
+      actual: 'Cut', expected: 'Whole', evidence: 'SCREENSHOT', screenshotPath: 'screenshots/1.png',
+    };
+    vi.spyOn(axios, 'get').mockResolvedValue({
+      data: {
+        ...manifest, mode: 'explore', persona: 'large-text', stuck: true, finalOutput: 'Goal: REACHED',
+        findings: [finding, { ...finding, number: 2, title: 'Save crashes', severity: 'BLOCKER', evidence: 'CRASH' }],
+        problems: [{ kind: 'crash', id: 'crash-1', detail: 'boom' }],
+      },
+    });
+    await show('/reports');
+    const list = screen.getByRole('region', { name: 'Findings (2)' });
+    expect(within(list).getAllByRole('heading', { level: 3 }).map((h) => h.textContent)).toEqual(['Save crashes', 'Label is cut']);
+    expect(screen.getByRole('region', { name: 'Crashes and freezes' })).toHaveTextContent('The app crashed boom');
+    expect(screen.getByRole('link', { name: 'Download as a Maestro flow' })).toHaveAttribute('href', '/api/report/flow');
+    expect(await violations()).toEqual([]);
+  });
+});
+
 describe('navigation', () => {
   it('moves focus to the new page heading and updates the title', async () => {
     await show('/');
