@@ -300,6 +300,11 @@
   background: var(--surface);
 }
 
+.persona {
+  max-width: 40rem;
+  margin-top: 2rem;
+}
+
 /* Departure board */
 .board {
   --focus: #ffffff;

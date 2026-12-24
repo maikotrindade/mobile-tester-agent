@@ -1,0 +1,111 @@
+package agent.reporting
+
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.contentOrNull
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
+
+/**
+ * Turns the path of a run into a Maestro flow, so it can be replayed in CI with no model.
+ *
+ * Taps are written by the name of the element, and by position only when it has none. Typed texts become
+ * `TEXT_1`, `TEXT_2`..., because they may hold personal data. What the agent saw with `verifyElementVisible`
+ * becomes an assertion. Actions that failed are left out; actions Maestro has no match for become a comment.
+ */
+object MaestroFlow {
+    private val AT = Regex("""\((\d+),(\d+)\)""")
+    private val LABEL = Regex(""" on '(.*)'""", RegexOption.DOT_MATCHES_ALL)
+    private val TYPED_INTO = Regex("""' into '(.*?)'(?: \(password field\))?(?:, but the field shows .*|\. The field could not be read back\.)?$""", RegexOption.DOT_MATCHES_ALL)
+    private val CHANGES = Regex("""\n(?=Changed on screen:\n|No visible change\.|The screen could not be read)""")
+    private val SCREEN = listOf(Regex("""(?:^OK:| on) (\d+)x(\d+)"""), Regex(""""w":(\d+),"h":(\d+)"""))
+    private val REGEX_SPECIAL = Regex("""[\\^$.|?*+()\[\]{}]""")
+
+    /** Tools that only look or wait: Maestro waits for each element by itself. */
+    private val LOOKS = setOf(
+        "findUiElementsByText", "perceiveScreen", "getScreenDump", "getScreenSize", "wait",
+        "checkAppHealth", "auditAccessibility", "reportFinding", "hideKeyboard"
+    )
+
+    fun of(report: ReportManifest): String {
+        val calls = report.events.filter { it.type == "tool" && it.toolName != null }
+        val screen = calls.firstNotNullOfOrNull { call ->
+            SCREEN.firstNotNullOfOrNull { it.find(call.result.orEmpty()) }
+                ?.destructured?.let { (w, h) -> w.toInt() to h.toInt() }
+        }
+        val commands = mutableListOf<String>()
+        var texts = 0
+        calls.forEach { call ->
+            val args = arguments(call.args)
+            // Actions also list what changed on screen: only the first part is about the action itself.
+            val result = CHANGES.split(call.result.orEmpty(), 2).first()
+            val done = result.startsWith("OK") || result.startsWith("TAPPED") || result.startsWith("VISIBLE")
+            if (!done) return@forEach
+            when (call.toolName) {
+                in LOOKS -> Unit
+                "startTestingScenario" -> commands += "- launchApp"
+                "launchAppByPackage" -> commands += "- launchApp: ${quote(args["packageName"].orEmpty())}"
+                "tap" -> commands += tap(result, args["text"], screen)
+                "tapByCoordinates" -> commands += tap(result, null, screen)
+                "inputText" -> {
+                    commands += "- tapOn:\n    ${selector(contains(field(result, args["fieldSelector"].orEmpty())))}"
+                    commands += "- eraseText"
+                    commands += "- inputText: \"\${TEXT_${++texts}}\""
+                    commands += "- hideKeyboard"
+                }
+                "goBack" -> commands += "- back"
+                "swipeUp" -> commands += swipe("50%,75%", "50%,15%")
+                "swipeDown" -> commands += swipe("50%,25%", "50%,85%")
+                "verifyElementVisible" -> commands += "- assertVisible:\n    ${selector(contains(args["text"].orEmpty()), args["selectorType"])}"
+                "verifyElementNotVisible" -> commands += "- assertNotVisible:\n    ${selector(contains(args["text"].orEmpty()), args["selectorType"])}"
+                else -> commands += "# Not exported, add it by hand: ${call.toolName}"
+            }
+        }
+        return buildString {
+            appendLine("# Recorded from a run. Review it before you rely on it.")
+            if (texts > 0) {
+                appendLine("# Typed texts are left out. Run: maestro test " + (1..texts).joinToString(" ") { "-e TEXT_$it=\"...\"" } + " flow.yaml")
+            }
+            appendLine("appId: ${quote(report.packageName)}")
+            appendLine("name: ${quote(report.scenario)}")
+            appendLine("---")
+            commands.forEach(::appendLine)
+        }
+    }
+
+    private fun tap(result: String, asked: String?, screen: Pair<Int, Int>?): String {
+        // "@e5" is a reference to one snapshot of the screen: it means nothing in another run.
+        val name = label(result) ?: asked?.takeIf { it.isNotBlank() && !it.startsWith("@") }?.let(::contains)
+        if (name != null) return "- tapOn:\n    ${selector(name)}"
+        val (x, y) = AT.find(result)?.destructured?.let { (x, y) -> x.toInt() to y.toInt() }
+            ?: return "# Not exported, add it by hand: a tap with no position"
+        val point = screen?.let { (w, h) -> "${x * 100 / w}%,${y * 100 / h}%" } ?: "$x,$y"
+        return "- tapOn:\n    point: ${quote(point)} # no name: breaks when the layout moves"
+    }
+
+    private fun swipe(start: String, end: String) = "- swipe:\n    start: ${quote(start)}\n    end: ${quote(end)}"
+
+    /** The name of the tapped element, as a pattern for the whole text. */
+    private fun label(result: String) = LABEL.find(result)?.groupValues?.get(1)?.takeIf { it.isNotBlank() }?.let(::escape)
+
+    private fun field(result: String, asked: String) =
+        if (asked.startsWith("@")) TYPED_INTO.find(result)?.groupValues?.get(1) ?: asked else asked
+
+    private fun contains(text: String) = ".*${escape(text)}.*"
+
+    /** Maestro reads selectors as regular expressions, on the whole text and ignoring case. */
+    private fun escape(text: String) = text.trim().split(Regex("""\s+"""))
+        .joinToString("""\s+""") { word -> REGEX_SPECIAL.replace(word) { "\\" + it.value } }
+        .replace("""\s+""", if (text.contains('\n')) """\s+""" else " ")
+
+    private fun selector(pattern: String, type: String? = null) =
+        if (type == "resource-id" || ":id/" in pattern) "id: ${quote(pattern)}" else "text: ${quote(pattern)}"
+
+    /** A YAML double-quoted scalar: JSON strings are valid ones. */
+    private fun quote(text: String) = Json.encodeToString(text)
+
+    private fun arguments(json: String?): Map<String, String> = try {
+        Json.parseToJsonElement(json.orEmpty()).jsonObject.mapValues { it.value.jsonPrimitive.contentOrNull.orEmpty() }
+    } catch (_: IllegalArgumentException) {
+        emptyMap()
+    }
+}

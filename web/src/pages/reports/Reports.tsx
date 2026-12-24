@@ -6,6 +6,7 @@ import { Icon, type IconName } from '../../Icon';
 import { useLanguage } from '../../i18n/useLanguage';
 import { useRun, type ReportManifest } from '../../run/useRun';
 import { usePageTitle } from '../../usePageTitle';
+import { Findings, Problems } from './Findings';
 import { Timeline } from './Timeline';
 import { fileUrl, formatDuration } from './format';
 
@@ -32,6 +33,11 @@ function ReportBody({ manifest }: { manifest: ReportManifest }) {
   const status: Status =
     verdictRun?.outcome === 'passed' || verdictRun?.outcome === 'failed' ? verdictRun.outcome : manifest.status;
 
+  const exploring = manifest.mode === 'explore';
+  const problems = manifest.problems ?? [];
+  const findings = manifest.findings ?? [];
+  const hasPath = manifest.status !== 'running' && manifest.events.some((e) => e.type === 'tool');
+
   return (
     <>
       <div className={styles.summary}>
@@ -39,23 +45,40 @@ function ReportBody({ manifest }: { manifest: ReportManifest }) {
           <Icon name={statusIcon[status]} />{t(`status.${status}`)}
         </p>
         <dl className={styles.facts}>
-          <div className={styles.factWide}><dt>{t('reports.scenario')}</dt><dd>{manifest.scenario}</dd></div>
+          <div className={styles.factWide}><dt>{t(exploring ? 'home.testGoalLabel' : 'reports.scenario')}</dt><dd>{manifest.scenario}</dd></div>
           <div><dt>{t('reports.package')}</dt><dd><code>{manifest.packageName}</code></dd></div>
+          {manifest.persona && <div><dt>{t('reports.persona')}</dt><dd>{manifest.persona}</dd></div>}
           <div><dt>{t('reports.started')}</dt><dd>{new Date(manifest.startedAt).toLocaleString(language, { dateStyle: 'medium', timeStyle: 'short' })}</dd></div>
           {manifest.endedAt && (
             <div><dt>{t('reports.duration')}</dt><dd>{formatDuration(manifest.startedAt, manifest.endedAt)}</dd></div>
           )}
         </dl>
-        {status === 'completed' && <p className={ui.help}>{t('reports.finishedNote')}</p>}
+        {status === 'completed' && !exploring && <p className={ui.help}>{t('reports.finishedNote')}</p>}
         {(run.phase === 'running' || detachedRun) && (
           <button type="button" className={ui.button} aria-disabled={stopping || undefined} onClick={() => { if (!stopping) void stop(); }}>
             <Icon name="stop" />{stopping ? t('home.stopping') : t('home.stopTest')}
           </button>
         )}
+        {manifest.stuck && <p className={styles.stuck}><Icon name="alert" />{t('reports.stuck')}</p>}
+        {hasPath && (
+          <p className={styles.exports}>
+            <a href="/api/report/flow" download="flow.yaml">{t('reports.exportFlow')}</a>
+            {findings.length > 0 && <a href="/api/report/findings" download="findings.md">{t('reports.exportFindings')}</a>}
+          </p>
+        )}
         <div role="alert">
           {stopError && <p className={ui.error}><Icon name="alert" />{t(stopError.key, stopError.vars)}</p>}
         </div>
       </div>
+
+      {problems.length > 0 && <Problems problems={problems} />}
+      {exploring && manifest.finalOutput && (
+        <section aria-labelledby="agent-summary-title">
+          <h2 id="agent-summary-title">{t('reports.agentSummary')}</h2>
+          <p className={styles.agentSummary}>{manifest.finalOutput}</p>
+        </section>
+      )}
+      {exploring && <Findings findings={findings} running={manifest.status === 'running'} />}
 
       {verdictRun && (
         <section aria-labelledby="verdicts-title">
