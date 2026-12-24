@@ -44,6 +44,7 @@ data class ReportManifest(
     var steps: List<StepVerdict> = emptyList(),
     var finalOutput: String? = null,
     var error: String? = null,
+    val persona: String? = null,
     /** The run was cut short because its actions kept showing the same screens. */
     var stuck: Boolean = false,
     var model: String? = null,
@@ -77,7 +78,13 @@ object ReportRecorder {
     @Volatile private var videoChunker: VideoChunker? = null
 
     @Synchronized
-    fun startRun(scenario: String, packageName: String, steps: List<String>, config: MobileTesterConfig) {
+    fun startRun(
+        scenario: String,
+        packageName: String,
+        steps: List<String>,
+        config: MobileTesterConfig,
+        persona: String? = null
+    ) {
         if (rootDir.exists()) rootDir.deleteRecursively()
         rootDir.mkdirs()
         if (config.screenshotsEnabled) screenshotsDir.mkdirs()
@@ -91,6 +98,7 @@ object ReportRecorder {
             scenario = scenario,
             packageName = packageName,
             steps = StepVerdicts.parse("", steps),
+            persona = persona,
             logsEnabled = config.logsEnabled,
             screenshotsEnabled = config.screenshotsEnabled,
             recordingEnabled = config.recordingEnabled

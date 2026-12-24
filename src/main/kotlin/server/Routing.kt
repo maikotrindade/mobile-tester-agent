@@ -1,8 +1,10 @@
 package server
 
+import agent.AgentBusyException
 import agent.MobileTestAgent
 import agent.executor.ApiKeys
 import agent.executor.ModelProvider
+import agent.persona.Personas
 import agent.reporting.ReportRecorder
 import io.ktor.http.*
 import io.ktor.server.application.*
@@ -33,6 +35,10 @@ fun Application.configureRouting() {
                 if (stepsAsStrings.isEmpty()) {
                     return@post call.respondText("Missing steps", status = HttpStatusCode.BadRequest)
                 }
+                val persona = request.persona?.let {
+                    Personas.find(it)
+                        ?: return@post call.respondText("Unknown persona: $it", status = HttpStatusCode.BadRequest)
+                }
 
                 val cfg = MobileTestAgent.currentConfig
                 val toggles = buildList {
@@ -49,8 +55,10 @@ fun Application.configureRouting() {
                             "\n * Steps: $stepsAsStrings" +
                             "\n######\n"
                 )
-                val result = MobileTestAgent.runAgent(goal, packageName, stepsAsStrings)
+                val result = MobileTestAgent.runAgent(goal, packageName, stepsAsStrings, persona)
                 call.respond(result)
+            } catch (e: AgentBusyException) {
+                call.respondText(e.message.orEmpty(), status = HttpStatusCode.Conflict)
             } catch (e: Exception) {
                 e.printStackTrace()
                 call.respondText(
@@ -58,6 +66,10 @@ fun Application.configureRouting() {
                     status = HttpStatusCode.InternalServerError
                 )
             }
+        }
+
+        get("/personas") {
+            call.respond(Personas.all)
         }
 
         post("/stop-test") {

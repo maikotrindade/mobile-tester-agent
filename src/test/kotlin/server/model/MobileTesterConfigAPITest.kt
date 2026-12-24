@@ -43,7 +43,7 @@ class MobileTesterConfigAPITest {
         val cfg = MobileTesterConfigAPI().toMobileConfig()
         assertEquals(8000, cfg.compressionThreshold)
         assertEquals(true, cfg.compressHistory)
-        assertEquals(true, cfg.parallelToolCalls)
+        assertEquals(false, cfg.parallelToolCalls)
         assertEquals(null, cfg.maxOutputTokens)
     }
 
