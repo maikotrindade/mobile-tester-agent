@@ -6,7 +6,10 @@ import agent.model.MobileTesterConfig
 import agent.prompt.SCENARIO_PROMPT
 import agent.reporting.ReportRecorder
 import agent.strategy.TestingStrategy
+import agent.tool.mobile.health.AppHealthTools
+import agent.tool.mobile.health.CrashMonitor
 import agent.tool.mobile.test.MobileTestTools
+import agent.tool.mobile.test.utils.AdbUtils
 import ai.koog.agents.core.agent.AIAgent
 import ai.koog.agents.core.agent.GraphAIAgent
 import ai.koog.agents.core.agent.config.AIAgentConfig
@@ -41,6 +44,8 @@ object MobileTestAgent {
         val resultDeferred = CompletableDeferred<String>()
 
         ReportRecorder.startRun(goal, appPackage, steps, config)
+        AdbUtils.connectDevice()
+        CrashMonitor.start(appPackage)
 
         val agentConfig = AIAgentConfig(
             prompt = prompt("mobileTester", LLMParams(temperature = config.llmTemperature)) {
@@ -52,6 +57,7 @@ object MobileTestAgent {
 
         val toolRegistry = ToolRegistry {
             tools(MobileTestTools())
+            tools(AppHealthTools())
         }
 
         val agent = AIAgent(
@@ -79,6 +85,7 @@ object MobileTestAgent {
                         result = resultStr
                     )
                     ReportRecorder.captureScreenshot(eventContext.toolName)
+                    ReportRecorder.recordProblems(CrashMonitor.poll())
                 }
 
                 onToolCallFailed { eventContext ->
