@@ -33,6 +33,14 @@ class ScreenSnapshotTest {
     }
 
     @Test
+    fun `an element without a label is named by its id, then by its ref`() {
+        val input = node("typed", 0, "EditText", "resource-id=\"com.app:id/search\"")
+        assertEquals("com.app:id/search", screen(input).single().name)
+        assertEquals("@e0", screen(node("typed", 0, "EditText")).single().name)
+        assertEquals("Save", screen(node("Save", 0, more = "resource-id=\"com.app:id/save\"")).single().name)
+    }
+
+    @Test
     fun `states are listed`() {
         val line = screen(node("Wi-Fi", 0, "Switch", """clickable="true" checkable="true" checked="true"""")).single()
         assertEquals("@e0 [switch] \"Wi-Fi\" checked (50,25)", line.describe())

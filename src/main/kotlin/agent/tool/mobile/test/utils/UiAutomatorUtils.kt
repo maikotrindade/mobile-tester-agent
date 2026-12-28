@@ -99,7 +99,7 @@ object UiAutomatorUtils {
         val elements = readElements() ?: return TargetLookup.Problem(SCREEN_UNREADABLE)
         val element = elements.firstOrNull { it.ref == number }
             ?: return TargetLookup.Problem("NOT_FOUND: $ref is no longer on screen — call perceiveScreen for current refs")
-        return TargetLookup.Found(UiMatch(element.node, element.label.ifEmpty { ref }, exact = true))
+        return TargetLookup.Found(UiMatch(element.node, element.name, exact = true))
     }
 
     /** Finds the one element an action should hit, or returns a [TargetLookup.Problem] to hand to the agent. */
