@@ -2,6 +2,7 @@ package server
 
 import agent.AgentBusyException
 import agent.MobileTestAgent
+import agent.SetupChecks
 import agent.executor.ApiKeys
 import agent.executor.ModelProvider
 import agent.model.RunOptions
@@ -19,6 +20,7 @@ import server.model.AgentRequest
 import server.model.ApiKeyRequest
 import server.model.ExploreRequest
 import server.model.MobileTesterConfigAPI
+import server.model.PACKAGE_NAME
 import server.model.modelsResponse
 import server.model.toExploreResponse
 import server.model.toMobileConfig
@@ -109,6 +111,14 @@ fun Application.configureRouting() {
 
         get("/report/findings") {
             call.respondFindings(ReportRecorder.snapshot(), "No report available")
+        }
+
+        get("/doctor") {
+            val packageName = call.queryParameters["packageName"]?.takeIf { it.isNotBlank() }
+            if (packageName != null && !PACKAGE_NAME.matches(packageName)) {
+                return@get call.respondText("Invalid packageName: $packageName", status = HttpStatusCode.BadRequest)
+            }
+            call.respond(SetupChecks.run(packageName, call.queryParameters["deviceSerial"]?.takeIf { it.isNotBlank() }))
         }
 
         get("/devices") {

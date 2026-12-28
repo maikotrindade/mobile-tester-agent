@@ -136,6 +136,30 @@ The findings of the latest report as Markdown, worst first, ready to paste into 
 
 ---
 
+## `GET /doctor`
+
+Finds out why a run would not work, without starting one or calling a model. `packageName` and `deviceSerial` are optional:
+
+```bash
+curl "http://localhost:8080/doctor?packageName=com.example.myapp"
+```
+
+```json
+{
+  "ready": false,
+  "checks": [
+    { "name": "model", "ok": true, "detail": "DeepSeek key found. It is not checked with the provider" },
+    { "name": "reports", "ok": true, "detail": "/home/me/artifacts/reports/runs" },
+    { "name": "device", "ok": true, "detail": "emulator-5554, Pixel 9 Pro" },
+    { "name": "app", "ok": false, "detail": "com.example.myapp is not installed on emulator-5554" }
+  ]
+}
+```
+
+A failed check says what to do. The answer is `200` either way.
+
+---
+
 ## `GET /devices`
 
 Lists the devices adb knows, usable or not:

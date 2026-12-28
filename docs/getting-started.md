@@ -78,6 +78,12 @@ In IntelliJ, use the `mobile-tester-agent` run configuration which runs the same
 
 ### Sanity-check the API
 
+Ask the backend what is missing, if anything:
+
+```bash
+curl http://localhost:8080/doctor
+```
+
 ```bash
 curl -X POST http://localhost:8080/config \
   -H "Content-Type: application/json" \

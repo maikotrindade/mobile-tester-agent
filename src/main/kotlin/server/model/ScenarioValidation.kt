@@ -10,7 +10,7 @@ data class ValidationResult(val valid: Boolean, val errors: List<String>, val wa
 private const val MAX_RELIABLE_STEPS = 10
 
 // The name ends up in `adb shell` commands, so nothing a shell could interpret is allowed.
-private val PACKAGE_NAME = Regex("""[A-Za-z][A-Za-z0-9_-]*(\.[A-Za-z0-9_-]+)+""")
+internal val PACKAGE_NAME = Regex("""[A-Za-z][A-Za-z0-9_-]*(\.[A-Za-z0-9_-]+)+""")
 private val CHECK = Regex("""(?i)\b(verify|check|confirm|assert|ensure|expect|visible|shown|displayed)""")
 private val OPENS_APP = Regex("""(?i)\b(open|launch|start) the app\b""")
 

@@ -312,6 +312,10 @@ def cmd_doctor(args):
         report("backend", True, BASE_URL)
         if m and m["status"] == "running":
             report("idle", False, f"a run is in progress: {m['scenario']}")
+        status, body = http("GET", "/doctor")
+        for check in json.loads(body)["checks"] if status == 200 else []:
+            if check["name"] in ("model", "reports"):  # the rest is checked below, from here
+                report(check["name"], check["ok"], check["detail"])
     except (InfraError, TimeoutError) as e:
         report("backend", False, f"{e or 'timeout'} (start it with ./gradlew run)")
     try:
