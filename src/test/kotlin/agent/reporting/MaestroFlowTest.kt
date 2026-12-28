@@ -80,6 +80,14 @@ class MaestroFlowTest {
     }
 
     @Test
+    fun `a control with several labels is known by the first`() {
+        val pattern = Regex("text: \"(.*)\"").find(commands(call("tap", "TAPPED: (1,2) on 'Battery · 100%'", "text" to "@e5")))!!.groupValues[1]
+        assertEquals(listOf(true, true, false), listOf("Battery", "Battery · 80%", "Battery saver").map(Regex(pattern)::matches))
+        val typed = call("inputText", "OK: typed 'a' into 'Name · Required'", "fieldSelector" to "@e5", "text" to "a")
+        assertContains(commands(typed), "text: \".*Name.*\"")
+    }
+
+    @Test
     fun `changes listed after an action are not part of a name`() {
         val changes = "\nChanged on screen:\n+ @e9 [text] \"Saved\" (1,2)\n- 1 gone: 'Draft'"
         assertContains(commands(call("tap", "TAPPED: (1,2) on 'Save'$changes")), "text: \"Save\"")

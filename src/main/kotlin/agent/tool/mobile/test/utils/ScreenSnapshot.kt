@@ -24,6 +24,9 @@ data class ScreenElement(
 
 object ScreenSnapshot {
     private const val MAX_LABEL = 160
+
+    /** Stands between the labels of one control. No single element on screen holds the joined text. */
+    const val LABEL_SEPARATOR = " · "
     const val SYSTEM_UI = "com.android.systemui"
 
     /**
@@ -87,7 +90,7 @@ object ScreenSnapshot {
             .map { it.trim().replace(Regex("\\s+"), " ") }
             .filter { it.isNotEmpty() }
             .distinct()
-            .joinToString(" · ")
+            .joinToString(LABEL_SEPARATOR)
         val states = buildList {
             if (!enabled) add("disabled")
             if (checkable) add(if (checked) "checked" else "unchecked")
