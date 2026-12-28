@@ -1,8 +1,13 @@
 package server
 
+import agent.AgentBusyException
+import agent.MobileTestAgent
 import agent.exploration.Findings
+import agent.replay.ReplayException
+import agent.replay.ReplayPlan
 import agent.reporting.MaestroFlow
 import agent.reporting.ReportManifest
+import agent.reporting.ReportRecorder
 import agent.reporting.RunStore
 import agent.reporting.RunSummary
 import agent.reporting.compareRuns
@@ -11,8 +16,14 @@ import agent.reporting.toMarkdown
 import agent.reporting.trendOf
 import io.ktor.http.*
 import io.ktor.server.application.*
+import io.ktor.server.request.*
 import io.ktor.server.response.*
 import io.ktor.server.routing.*
+import kotlinx.serialization.SerializationException
+import kotlinx.serialization.json.Json
+import server.model.ReplayRequest
+import server.model.toRunOptions
+import server.model.validate
 import java.io.File
 
 /** History of past runs. [store] is resolved per request because it needs HOME_PATH. */
@@ -59,6 +70,30 @@ fun Route.runRoutes(store: () -> RunStore) {
         val dir = store().dir(call.parameters["id"].orEmpty())
             ?: return@get call.respondText("Run not found", status = HttpStatusCode.NotFound)
         call.respondRunFile(dir)
+    }
+
+    post("/runs/{id}/replay") {
+        try {
+            val recorded = store().find(call.parameters["id"].orEmpty())
+                ?: return@post call.respondText("Run not found", status = HttpStatusCode.NotFound)
+            // The body is optional.
+            val request = call.receiveText().ifBlank { "{}" }.let { Json.decodeFromString<ReplayRequest>(it) }
+            val errors = request.validate()
+            if (errors.isNotEmpty()) {
+                return@post call.respondText(errors.joinToString("\n"), status = HttpStatusCode.BadRequest)
+            }
+            val actions = ReplayPlan.of(recorded, request.values)
+            val result = MobileTestAgent.replay(recorded, actions, request.toRunOptions())
+            println(result)
+            call.respondManifest(ReportRecorder.latestDir, "No report available")
+        } catch (e: ReplayException) {
+            call.respondText(e.message.orEmpty(), status = HttpStatusCode.BadRequest)
+        } catch (e: SerializationException) {
+            // The message can quote the body, which may hold secrets.
+            call.respondText("Invalid request body", status = HttpStatusCode.BadRequest)
+        } catch (e: AgentBusyException) {
+            call.respondText(e.message.orEmpty(), status = HttpStatusCode.Conflict)
+        }
     }
 }
 

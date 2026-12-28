@@ -68,6 +68,16 @@ class RunRoutesTest {
     }
 
     @Test
+    fun `refuses a replay that cannot work, before a device is used`() = serve {
+        val id = save(1) { manifest(it) }
+        assertEquals("Run not found", client.post("/runs/nope/replay").bodyAsText())
+        val empty = client.post("/runs/$id/replay")
+        assertEquals(HttpStatusCode.BadRequest to "The report has no actions: was logging disabled?", empty.status to empty.bodyAsText())
+        assertEquals("Invalid request body", client.post("/runs/$id/replay") { setBody("{\"values\": oops}") }.bodyAsText())
+        assertEquals("Invalid permission: a;b", client.post("/runs/$id/replay") { setBody("""{"setup":{"grantPermissions":["a;b"]}}""") }.bodyAsText())
+    }
+
+    @Test
     fun `serves one run and its files, and nothing outside it`() = serve {
         val id = save(1) { manifest(it) }
         File(root, "$id/log.txt").writeText("hello")
