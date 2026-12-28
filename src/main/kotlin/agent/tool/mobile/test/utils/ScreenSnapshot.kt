@@ -12,6 +12,9 @@ data class ScreenElement(
 ) {
     val shortId: String get() = node.id.substringAfterLast('/')
 
+    /** What to call it in a result. The ref comes last, because it means nothing in another run. */
+    val name: String get() = label.ifEmpty { node.id }.ifEmpty { "@e$ref" }
+
     fun describe(): String = buildString {
         append("@e").append(ref).append(" [").append(role).append(']')
         if (label.isNotEmpty()) append(" \"").append(label).append('"')
