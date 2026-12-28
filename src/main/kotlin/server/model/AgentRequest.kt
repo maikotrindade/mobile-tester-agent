@@ -15,12 +15,15 @@ data class AgentRequest(
     val secrets: List<String> = emptyList(),
     val assertions: List<Assertion> = emptyList(),
     val timeoutSeconds: Int? = null,
-    val setup: AppSetup = AppSetup()
+    val setup: AppSetup = AppSetup(),
+    /** Serial from GET /devices. Null lets the backend choose. */
+    val deviceSerial: String? = null
 )
 
 fun AgentRequest.toRunOptions() = RunOptions(
     secrets = secrets,
     assertions = assertions,
     timeoutSeconds = timeoutSeconds,
-    setup = setup
+    setup = setup,
+    deviceSerial = deviceSerial?.takeIf { it.isNotBlank() }
 )

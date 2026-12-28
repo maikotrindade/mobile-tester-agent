@@ -110,8 +110,14 @@ object MobileTestAgent {
         val resultDeferred = CompletableDeferred<String>()
 
         val mode = if (exploring) "explore" else "scenario"
+        // Before the report starts, because the recording needs to know its device.
+        val noDevice = AdbUtils.connect(options.deviceSerial)
         ReportRecorder.startRun(goal, appPackage, steps, config, persona?.id, options, mode)
-        AdbUtils.connectDevice()
+        if (noDevice != null) {
+            ReportRecorder.endRun("failed", error = noDevice)
+            executor.close()
+            return@supervisorScope "Agent failed: $noDevice"
+        }
         CrashMonitor.start(appPackage)
         LoopGuard.start()
         options.setup.apply(appPackage)?.let { problem ->

@@ -6,6 +6,9 @@ object AdbUtils {
     /** Serial of the device targeted for this test session. Set by connectDevice(). */
     var targetSerial: String? = null
 
+    /** Serial the current run asked for. Null lets connectDevice() choose. */
+    private var requestedSerial: String? = null
+
     /**
      * Runs an adb command with the given arguments, targeting [targetSerial] when set.
      * This ensures commands go to the right device when multiple are attached.
@@ -47,6 +50,20 @@ object AdbUtils {
         return output to devices
     }
 
+    /** Every device adb knows, whether it can be used or not. Throws when adb cannot be run. */
+    fun listDevices(): List<Device> {
+        val process = ProcessBuilder("adb", "devices", "-l").redirectErrorStream(true).start()
+        val output = process.inputStream.bufferedReader().readText()
+        process.waitFor()
+        return Device.parse(output)
+    }
+
+    /** Targets [serial], or the usual choice when null. Returns why no device can be used, or null when one can. */
+    fun connect(serial: String?): String? {
+        requestedSerial = serial
+        return connectDevice().takeIf { it.startsWith("No devices") || it.startsWith("Failed") || it.startsWith("Error") }
+    }
+
     /**
      * Connects to a device, handling offline devices by restarting the adb server.
      *
@@ -55,6 +72,11 @@ object AdbUtils {
     fun connectDevice(): String {
         return try {
             var (output, devices) = getDevices()
+            requestedSerial?.let { serial ->
+                if ("$serial\tdevice" !in devices) return "Error connecting to device: $serial is not online"
+                targetSerial = serial
+                return "Targeting: $serial"
+            }
             val offlineDevices = devices.filter { it.contains("offline") }
             if (offlineDevices.isNotEmpty()) {
                 ProcessBuilder("adb", "kill-server").start().waitFor()

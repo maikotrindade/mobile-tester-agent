@@ -24,6 +24,7 @@ Runs a single test scenario on the connected device. **Synchronous** — the res
 | `setup` | object | no | State the app starts from. `clearData: true` **erases the app's data on the device**, as on a fresh install. `grantPermissions` lists runtime permissions to grant, such as `android.permission.CAMERA`. If the setup fails, the run ends before the LLM is called |
 | `timeoutSeconds` | int | no | Ends the run as failed when the agent works longer than this. No limit by default. An adb command that is under way finishes first |
 | `persona` | string | no | Id of a [persona](#get-personas). The phone is set up for it during the run, then put back |
+| `deviceSerial` | string | no | Serial of the device to run on, from [`GET /devices`](#get-devices). By default an emulator, or else the first device that is online. The run fails before the LLM is called when the device is not online |
 
 Text typed into a password-like field, `password: value` pairs, `Authorization` values and URL queries are masked even when they are not listed. **Screenshots and recordings are not masked.**
 
@@ -89,6 +90,7 @@ Explores the app toward a goal, with no steps, and records the problems it meets
 | `persona` | string | if no `goal` | Id from [`GET /personas`](#get-personas) |
 | `maxActions` | int | no | Action budget given to the agent, 5 to 100. Default 30 |
 | `secrets` | string[] | no | Values to mask in the report, the logs and the response |
+| `deviceSerial` | string | no | Device to run on, as in `/run-test` |
 
 ```bash
 curl -X POST http://localhost:8080/explore \
@@ -131,6 +133,18 @@ Review the flow before you rely on it. The agent may have taken detours, and a t
 ## `GET /report/findings`
 
 The findings of the latest report as Markdown, worst first, ready to paste into an issue tracker.
+
+---
+
+## `GET /devices`
+
+Lists the devices adb knows, usable or not:
+
+```json
+[{ "serial": "emulator-5554", "state": "device", "model": "Pixel 9 Pro" }]
+```
+
+Only a device whose `state` is `device` can run tests. `unauthorized` means that the phone still asks to trust this computer. `503` when adb cannot be run.
 
 ---
 
