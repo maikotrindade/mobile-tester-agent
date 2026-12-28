@@ -18,10 +18,15 @@ object AdbUtils {
         if (args.getOrNull(0) == "shell" && args.getOrNull(1)?.substringBefore(' ') == "input") {
             LoopGuard.refuse()?.let { return it }
         }
+        return runAdbOn(targetSerial, *args)
+    }
+
+    /** Runs adb on [serial] and leaves the device of the current run alone. */
+    fun runAdbOn(serial: String?, vararg args: String): String {
         return try {
             val cmd = buildList {
                 add("adb")
-                targetSerial?.let { add("-s"); add(it) }
+                serial?.let { add("-s"); add(it) }
                 addAll(args.toList())
             }
             val process = ProcessBuilder(cmd)

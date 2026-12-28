@@ -48,7 +48,7 @@ fun ReportManifest.summary() = RunSummary(
 )
 
 /** Keeps every run in its own folder, `<root>/<runId>/`. Ids are UTC timestamps, so they sort by age. */
-class RunStore(private val root: File) {
+class RunStore(val root: File) {
     private val json = Json { ignoreUnknownKeys = true }
 
     /** Creates the folder of a new run, dropping the oldest ones so that at most [keep] remain. */
