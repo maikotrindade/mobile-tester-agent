@@ -3,7 +3,9 @@ import styles from './Home.module.css';
 import ui from '../../ui.module.css';
 import { Icon } from '../../Icon';
 import { useLanguage } from '../../i18n/useLanguage';
+import { DeviceField } from '../../run/DeviceField';
 import { PersonaField } from '../../run/PersonaField';
+import { useDevice } from '../../run/useDevice';
 import { usePersona } from '../../run/usePersona';
 import { useRun } from '../../run/useRun';
 import { usePageTitle } from '../../usePageTitle';
@@ -23,6 +25,7 @@ function Home() {
   usePageTitle(t('home.title'));
   const { run, start } = useRun();
   const personas = usePersona();
+  const device = useDevice();
   const { draft, saveState, failed, retry, edit, flush, create, open, discard } = useDraft();
 
   const [list, setList] = useState<ListState>({ state: 'loading' });
@@ -117,6 +120,7 @@ function Home() {
       packageName,
       steps: allSteps.map((s) => s.description),
       persona: personas.persona?.id,
+      deviceSerial: device.serial,
     });
   };
 
@@ -208,7 +212,10 @@ function Home() {
               error={errors.steps}
               announce={announce}
             />
-            <div className={styles.persona}><PersonaField {...personas} /></div>
+            <div className={styles.persona}>
+              <PersonaField {...personas} />
+              <DeviceField {...device} />
+            </div>
           </div>
           <RunBoard scenarioId={draft.id} packageName={packageName} missingApp={errors.app} edited={edited} onRun={handleRun} />
         </section>

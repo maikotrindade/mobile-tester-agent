@@ -102,6 +102,8 @@ export interface RunRequest {
   steps: string[];
   /** Id of the persona the agent acts as. */
   persona?: string;
+  /** Device to run on. The backend chooses when it is missing. */
+  deviceSerial?: string;
   /** Only for an exploration. */
   maxActions?: number;
 }

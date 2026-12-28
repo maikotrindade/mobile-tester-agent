@@ -257,7 +257,7 @@ The `@Tool` methods are thin wrappers — the real work lives in three utility o
 * **`targetSerial: String?`** — populated by `connectDevice()`. Every `runAdb()` call injects `-s <serial>` so commands route to the right device when multiple are attached.
 * **`runAdb(vararg args)`** — `ProcessBuilder("adb", "-s", serial, …args).redirectErrorStream(true).start()`, returns trimmed stdout. Swallows exceptions into an `Error running adb …` string.
 * **`getDevices()`** — parses `adb devices` output into a list, dropping the header.
-* **`connectDevice()`** — restarts the adb server if any devices are offline, then picks a target: emulator preferred, otherwise the first online device.
+* **`connectDevice()`** — restarts the adb server if any devices are offline, then picks a target: the device the run asked for with `deviceSerial`, otherwise an emulator, otherwise the first online device. The adb server is left alone when a run asks for a device.
 * **`foregroundPackage()`** — checks `mCurrentFocus` / `mFocusedApp` from `dumpsys window` first, then falls back to the last `ACTIVITY` entry from `dumpsys activity top`. Multiple sources avoid false negatives during launcher transitions.
 * **`launchAndVerify(packageName)`** — `monkey -p <pkg> -c android.intent.category.LAUNCHER 1`, then polls `foregroundPackage()` for up to ~6s. If the process is alive (`pidof`) but foreground detection still races, treats it as success rather than failing the run.
 * **`deviceInformation()`** — multi-prop dump for diagnostics.

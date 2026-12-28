@@ -4,8 +4,10 @@ import home from '../home/Home.module.css';
 import ui from '../../ui.module.css';
 import { Icon } from '../../Icon';
 import { useLanguage } from '../../i18n/useLanguage';
+import { DeviceField } from '../../run/DeviceField';
 import { PersonaField } from '../../run/PersonaField';
 import { EXPLORATION, useRun } from '../../run/useRun';
+import { useDevice } from '../../run/useDevice';
 import { usePersona } from '../../run/usePersona';
 import { usePageTitle } from '../../usePageTitle';
 import { RunBoard } from '../home/RunBoard';
@@ -19,6 +21,7 @@ function Explore() {
   usePageTitle(t('explore.title'));
   const { start } = useRun();
   const personas = usePersona();
+  const device = useDevice();
   const { persona } = personas;
 
   const [goal, setGoal] = useState(() => localStorage.getItem('exploreGoal') ?? '');
@@ -45,6 +48,7 @@ function Explore() {
       packageName,
       steps: [],
       persona: persona?.id,
+      deviceSerial: device.serial,
       maxActions,
     });
   };
@@ -56,6 +60,7 @@ function Explore() {
       <div className={home.sheet} style={{ width: '100%' }}>
         <div className={`${home.document} ${styles.fields}`}>
           <PersonaField {...personas} />
+          <DeviceField {...device} />
 
           <div className={ui.field}>
             <label htmlFor="explore-goal" className={ui.label}>{t('explore.goal')}</label>

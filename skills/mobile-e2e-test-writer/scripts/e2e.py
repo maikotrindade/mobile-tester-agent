@@ -7,6 +7,7 @@
   e2e.py run      FILE... [--repeat N]     run, judge, and archive the evidence
 
 Exit codes: 0 = every run PASS, 1 = a run was FAIL or UNPROVEN, 2 = INFRA (nothing was tested).
+MTA_DEVICE picks the device by its serial when several are attached.
 Standard library only. Needs `adb` on PATH, on the machine that runs the backend.
 """
 import argparse
@@ -23,6 +24,7 @@ import xml.etree.ElementTree as ET
 from pathlib import Path
 
 BASE_URL = os.environ.get("MTA_URL", "http://localhost:8080")
+DEVICE = os.environ.get("MTA_DEVICE")
 REQUEST_FIELDS = ("goal", "packageName", "steps", "assertions", "setup", "persona", "secrets")
 PASS, FAIL, UNPROVEN, INFRA = "PASS", "FAIL", "UNPROVEN", "INFRA"
 ACTIONS = {"tap", "tapByCoordinates", "inputText", "goBack", "swipeUp", "swipeDown",
@@ -68,7 +70,7 @@ def get_manifest():
 
 
 def device():
-    """The serial the backend will pick: first emulator, else first online device."""
+    """The serial the run uses: MTA_DEVICE, or the backend's choice (first emulator, else first online device)."""
     try:
         out = subprocess.run(["adb", "devices"], capture_output=True, text=True, timeout=30).stdout
     except FileNotFoundError as e:
@@ -76,6 +78,10 @@ def device():
     online = [line.split("\t")[0] for line in out.splitlines()[1:] if line.endswith("\tdevice")]
     if not online:
         raise InfraError("no online device or emulator in `adb devices`")
+    if DEVICE and DEVICE not in online:
+        raise InfraError(f"MTA_DEVICE={DEVICE} is not online")
+    if DEVICE:
+        return DEVICE
     return next((s for s in online if s.startswith("emulator")), online[0])
 
 
@@ -254,6 +260,8 @@ def judge(scenario, http_status, body, manifest, nodes, screen_problem):
 
 def run_once(scenario, out, timeout):
     payload = {k: scenario[k] for k in REQUEST_FIELDS if k in scenario}
+    if DEVICE:
+        payload["deviceSerial"] = DEVICE
     began = datetime.datetime.now()
     try:
         status, raw = http("POST", "/run-test", payload, timeout)

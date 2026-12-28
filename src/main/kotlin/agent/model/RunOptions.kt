@@ -10,5 +10,7 @@ data class RunOptions(
     val assertions: List<Assertion> = emptyList(),
     /** Longest time the agent may work. Null means no limit. */
     val timeoutSeconds: Int? = null,
-    val setup: AppSetup = AppSetup()
+    val setup: AppSetup = AppSetup(),
+    /** Device to run on. Null prefers an emulator, then the first one that is online. */
+    val deviceSerial: String? = null
 )

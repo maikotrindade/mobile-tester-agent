@@ -164,6 +164,11 @@ export const en = {
     SCREENSHOT: 'Screenshot only',
     NONE: 'Only the agent’s word',
   },
+  device: {
+    label: 'Device',
+    auto: 'Chosen by the backend',
+    help: 'Several devices are connected. By default an emulator is used, or else the first phone.',
+  },
   persona: {
     label: 'Persona',
     none: 'None: keep the phone as it is',
@@ -479,6 +484,11 @@ export const fr: typeof en = {
     TEXT_ON_SCREEN: 'Le texte cité était à l’écran',
     SCREENSHOT: 'Capture d’écran seulement',
     NONE: 'Seulement la parole de l’agent',
+  },
+  device: {
+    label: 'Appareil',
+    auto: 'Choisi par le backend',
+    help: 'Plusieurs appareils sont connectés. Par défaut, un émulateur est utilisé, sinon le premier téléphone.',
   },
   persona: {
     label: 'Persona',

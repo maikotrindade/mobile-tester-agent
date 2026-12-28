@@ -16,7 +16,9 @@ data class ExploreRequest(
     val persona: String? = null,
     val maxActions: Int = 30,
     /** Values to mask in the report, the logs and the response. */
-    val secrets: List<String> = emptyList()
+    val secrets: List<String> = emptyList(),
+    /** Serial from GET /devices. Null lets the backend choose. */
+    val deviceSerial: String? = null
 )
 
 @Serializable

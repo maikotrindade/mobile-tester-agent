@@ -112,14 +112,14 @@ export function RunProvider({ children }: { children: ReactNode }) {
     setStopError(null);
     setRun({ phase: 'running', request, startedAt: Date.now() });
     try {
-      const { goal, packageName, steps, persona, maxActions } = request;
+      const { goal, packageName, steps, persona, maxActions, deviceSerial } = request;
       if (exploring) {
-        const body = { goal, packageName, persona, maxActions };
+        const body = { goal, packageName, persona, maxActions, deviceSerial };
         const { data } = await axios.post<Exploration>('/api/explore', body, { timeout: EXPLORE_MINUTES * 60_000 });
         setRun(readExploration(request, data));
         return;
       }
-      const { data } = await axios.post('/api/run-test', { goal, packageName, steps, persona }, { timeout: TEST_MINUTES * 60_000 });
+      const { data } = await axios.post('/api/run-test', { goal, packageName, steps, persona, deviceSerial }, { timeout: TEST_MINUTES * 60_000 });
       setRun(readResult(request, String(data)));
     } catch (err) {
       console.error('Test execution failed:', err);

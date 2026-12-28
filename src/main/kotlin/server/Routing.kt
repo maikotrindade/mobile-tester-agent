@@ -8,6 +8,7 @@ import agent.model.RunOptions
 import agent.persona.Personas
 import agent.reporting.Redactor
 import agent.reporting.ReportRecorder
+import agent.tool.mobile.test.utils.AdbUtils
 import io.ktor.http.*
 import io.ktor.server.application.*
 import io.ktor.server.plugins.BadRequestException
@@ -23,6 +24,7 @@ import server.model.toExploreResponse
 import server.model.toMobileConfig
 import server.model.toRunOptions
 import server.model.validate
+import java.io.IOException
 
 fun Application.configureRouting() {
     routing {
@@ -88,7 +90,8 @@ fun Application.configureRouting() {
                 }
                 val goal = request.goal?.takeIf { it.isNotBlank() } ?: persona?.goal
                     ?: return@post call.respondText("Missing goal or persona", status = HttpStatusCode.BadRequest)
-                MobileTestAgent.explore(goal, request.packageName, persona, request.maxActions, RunOptions(request.secrets))
+                val options = RunOptions(request.secrets, deviceSerial = request.deviceSerial?.takeIf { it.isNotBlank() })
+                MobileTestAgent.explore(goal, request.packageName, persona, request.maxActions, options)
                 call.respond(checkNotNull(ReportRecorder.snapshot()).toExploreResponse())
             } catch (e: BadRequestException) {
                 call.respondText("Invalid request: ${e.message}", status = HttpStatusCode.BadRequest)
@@ -106,6 +109,14 @@ fun Application.configureRouting() {
 
         get("/report/findings") {
             call.respondFindings(ReportRecorder.snapshot(), "No report available")
+        }
+
+        get("/devices") {
+            try {
+                call.respond(AdbUtils.listDevices())
+            } catch (e: IOException) {
+                call.respondText("adb could not be run: ${e.message}", status = HttpStatusCode.ServiceUnavailable)
+            }
         }
 
         get("/personas") {

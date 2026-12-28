@@ -2,6 +2,7 @@
 import sys
 import unittest
 from pathlib import Path
+from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).parents[1] / "mobile-e2e-test-writer" / "scripts"))
 import e2e  # noqa: E402
@@ -39,6 +40,21 @@ class JudgeTest(unittest.TestCase):
 
     def test_a_crashed_agent_is_no_test_result(self):
         self.assertEqual(e2e.INFRA, judge(body="Agent failed: timed out after 5 s")[0])
+
+
+class DeviceTest(unittest.TestCase):
+    def pick(self, wanted):
+        listed = mock.Mock(stdout="List of devices attached\nphone\tdevice\nemulator-5554\tdevice\nold\toffline\n")
+        with mock.patch.object(e2e, "DEVICE", wanted), mock.patch.object(e2e.subprocess, "run", return_value=listed):
+            return e2e.device()
+
+    def test_prefers_an_emulator_unless_told_otherwise(self):
+        self.assertEqual("emulator-5554", self.pick(None))
+        self.assertEqual("phone", self.pick("phone"))
+
+    def test_refuses_a_device_that_is_not_online(self):
+        with self.assertRaises(e2e.InfraError):
+            self.pick("old")
 
 
 class LintTest(unittest.TestCase):
