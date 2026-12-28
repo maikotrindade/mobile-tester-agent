@@ -1,5 +1,6 @@
 package agent.reporting
 
+import agent.tool.mobile.test.utils.ScreenSnapshot.LABEL_SEPARATOR
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.jsonObject
@@ -57,7 +58,7 @@ object MaestroFlow {
                 "longPress", "doubleTap" -> {
                     val name = PRESSED.find(result)?.groupValues?.get(1)?.takeIf { it.isNotBlank() && !it.startsWith("@") }
                     commands += if (name == null) "# Not exported, add it by hand: a ${call.toolName} on an element with no name"
-                    else "- ${if (call.toolName == "longPress") "longPressOn" else "doubleTapOn"}:\n    ${selector(escape(name))}"
+                    else "- ${if (call.toolName == "longPress") "longPressOn" else "doubleTapOn"}:\n    ${selector(whole(name))}"
                 }
                 "handleDialog" -> DIALOG_BUTTON.find(result)?.groupValues?.get(1)?.let {
                     // The dialog may not come back in the next run, for example once a permission is granted.
@@ -101,10 +102,19 @@ object MaestroFlow {
     private fun swipe(start: String, end: String) = "- swipe:\n    start: ${quote(start)}\n    end: ${quote(end)}"
 
     /** The name of the tapped element, as a pattern for the whole text. */
-    private fun label(result: String) = LABEL.find(result)?.groupValues?.get(1)?.takeIf { it.isNotBlank() }?.let(::escape)
+    private fun label(result: String) = LABEL.find(result)?.groupValues?.get(1)?.takeIf { it.isNotBlank() }?.let(::whole)
 
     private fun field(result: String, asked: String) =
-        if (asked.startsWith("@")) TYPED_INTO.find(result)?.groupValues?.get(1) ?: asked else asked
+        if (asked.startsWith("@")) TYPED_INTO.find(result)?.groupValues?.get(1)?.substringBefore(LABEL_SEPARATOR) ?: asked else asked
+
+    /**
+     * A pattern for the whole text of an element. A control that holds several labels is known by the first one:
+     * the others are elements of their own, and often change, like the "100%" of "Battery · 100%".
+     */
+    private fun whole(label: String): String {
+        val first = label.substringBefore(LABEL_SEPARATOR)
+        return if (first == label) escape(label) else "${escape(first)}($LABEL_SEPARATOR.*)?"
+    }
 
     private fun contains(text: String) = ".*${escape(text)}.*"
 
