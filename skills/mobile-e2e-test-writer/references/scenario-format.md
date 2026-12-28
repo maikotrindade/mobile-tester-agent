@@ -69,7 +69,7 @@ Design around these. They come from the backend's code and are not visible in it
 | `perceiveScreen` is cut at 6,000 characters | On very dense screens, give exact labels rather than descriptions |
 | No pinch, camera, GPS or push notification control | Do not write steps that need them |
 | Endless animation or video blocks screen reading | The agent may act on an older screen |
-| The backend picks the first emulator, else the first device | Disconnect the others, or check `e2e.py doctor` |
+| The backend picks the first emulator, else the first device | Set `MTA_DEVICE=<serial>` for `e2e.py` to choose another one |
 
 ## Starting state
 
