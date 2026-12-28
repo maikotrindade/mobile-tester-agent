@@ -84,6 +84,12 @@ const personas = [
   { id: 'large-text', name: 'Rosa', profile: 'Low vision', goal: 'Read every screen' },
 ];
 
+const devices = [
+  { serial: 'emulator-5554', state: 'device', model: 'Pixel 9 Pro' },
+  { serial: 'phone', state: 'device', model: null },
+  { serial: 'old', state: 'offline', model: null },
+];
+
 async function show(route: string) {
   await act(async () => {
     render(
@@ -109,7 +115,9 @@ beforeEach(() => {
   window.scrollTo = vi.fn();
   vi.restoreAllMocks();
   serve();
-  vi.spyOn(globalThis, 'fetch').mockImplementation(async (url) => Response.json(url === '/api/personas' ? personas : catalog));
+  vi.spyOn(globalThis, 'fetch').mockImplementation(async (url) => Response.json(
+    url === '/api/personas' ? personas : url === '/api/devices' ? devices : catalog,
+  ));
 });
 
 describe.each(['en', 'fr'])('accessibility (%s)', (language) => {
@@ -258,6 +266,18 @@ describe('exploring an app', () => {
     fireEvent.click(screen.getByRole('button', { name: /^Sign in works/ }));
     await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Run test' })); });
     expect(post.mock.calls[0][1]).toMatchObject({ persona: 'large-text' });
+  });
+
+  it('runs on the chosen device, and offers only those that are online', async () => {
+    localStorage.setItem('packageName', 'com.example');
+    const post = vi.spyOn(axios, 'post').mockResolvedValue({ data: 'Step 1: PASS\nStep 2: PASS' });
+    await show('/');
+    fireEvent.click(screen.getByRole('button', { name: /^Sign in works/ }));
+    const device = screen.getByRole('combobox', { name: 'Device' });
+    expect(within(device).getAllByRole('option').map((o) => o.textContent)).toEqual(['Chosen by the backend', 'Pixel 9 Pro (emulator-5554)', 'phone']);
+    fireEvent.change(device, { target: { value: 'phone' } });
+    await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Run test' })); });
+    expect(post.mock.calls[0][1]).toMatchObject({ deviceSerial: 'phone' });
   });
 });
 

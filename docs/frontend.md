@@ -73,7 +73,7 @@ Edits save 600 ms after the last change, and at once when the user opens another
 
 ### Running a test
 
-[web/src/run/RunContext.tsx](../web/src/run/RunContext.tsx) owns the run, so it survives navigation. `start()` posts `{ goal, packageName, steps, persona }` to `/api/run-test` with a 3-minute timeout. `packageName` comes from `localStorage` (set in Settings) and is **required**; without it the board links to Settings instead of calling the backend.
+[web/src/run/RunContext.tsx](../web/src/run/RunContext.tsx) owns the run, so it survives navigation. `start()` posts `{ goal, packageName, steps, persona, deviceSerial }` to `/api/run-test` with a 3-minute timeout. `packageName` comes from `localStorage` (set in Settings) and is **required**; without it the board links to Settings instead of calling the backend.
 
 The response is the agent's closing summary. [verdicts.ts](../web/src/run/verdicts.ts) reads its `Step N: PASS|FAIL — reason` lines, and each verdict appears on its step. If a step has no verdict, the run is reported as finished without one and the raw summary is shown. Editing or moving a step retires its verdict.
 
@@ -85,7 +85,9 @@ While a run is active the Run button becomes **Stop test**, which calls `POST /a
 
 [PersonaField.tsx](../web/src/run/PersonaField.tsx) lists the personas from `GET /personas`. The choice is kept in `localStorage` under `persona`, applies to scenarios and explorations alike, and is not saved with a scenario.
 
-The Explore page posts `{ goal, packageName, persona, maxActions }` to `/api/explore` through the same `start()`, with a 20-minute timeout. It needs a goal or a persona. The result shows how many problems the agent reported and is never shown as *Passed*. See [api.md](api.md#post-explore).
+[DeviceField.tsx](../web/src/run/DeviceField.tsx) appears only when `GET /devices` lists two or more usable devices. The choice is kept in `localStorage` under `device`, and is ignored while that device is not online.
+
+The Explore page posts `{ goal, packageName, persona, maxActions, deviceSerial }` to `/api/explore` through the same `start()`, with a 20-minute timeout. It needs a goal or a persona. The result shows how many problems the agent reported and is never shown as *Passed*. See [api.md](api.md#post-explore).
 
 ### Report polling
 
