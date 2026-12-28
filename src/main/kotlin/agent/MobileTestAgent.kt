@@ -8,8 +8,14 @@ import agent.model.RunOptions
 import agent.persona.DeviceSetup
 import agent.persona.Persona
 import agent.persona.PersonaDevice
+import agent.persona.Personas
 import agent.prompt.EXPLORATION_PROMPT
 import agent.prompt.SCENARIO_PROMPT
+import agent.replay.ReplayAction
+import agent.replay.ReplayPlan
+import agent.replay.Replayer
+import agent.replay.ToolCaller
+import agent.reporting.ReportManifest
 import agent.reporting.ReportRecorder
 import agent.reporting.ToolCall
 import agent.strategy.TestingStrategy
@@ -29,18 +35,24 @@ import ai.koog.agents.core.agent.GraphAIAgent
 import ai.koog.agents.core.agent.config.AIAgentConfig
 import ai.koog.agents.core.feature.handler.agent.AgentStartingContext
 import ai.koog.agents.core.tools.ToolRegistry
+import ai.koog.agents.core.tools.reflect.ToolSet
 import ai.koog.agents.features.eventHandler.feature.handleEvents
 import ai.koog.prompt.dsl.prompt
 import ai.koog.prompt.params.LLMParams
+import kotlin.time.Duration
+import kotlin.time.Duration.Companion.seconds
+import kotlin.time.ExperimentalTime
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.async
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.supervisorScope
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.withTimeoutOrNull
-import kotlin.time.Duration.Companion.seconds
-import kotlin.time.ExperimentalTime
 
 class AgentBusyException : IllegalStateException("A test is already running")
 
@@ -94,6 +106,85 @@ object MobileTestAgent {
         }
     }
 
+    /** Repeats the [actions] of a recorded run with no model, and stops at the first one that no longer works. */
+    suspend fun replay(recorded: ReportManifest, actions: List<ReplayAction>, options: RunOptions) = exclusive {
+        val persona = recorded.persona?.let(Personas::find)
+        val steps = actions.map { it.describe() }
+        prepare(recorded.scenario, recorded.packageName, steps, persona, options, "replay")?.let { return@exclusive it }
+        // The path is known to end, so repeated screens are no reason to stop.
+        LoopGuard.finish()
+        supervisorScope {
+            val job = async(Dispatchers.IO) {
+                persona?.let { personaDevice.apply(it, recorded.packageName) }
+                val caller = ToolCaller(toolSets())
+                val replayer = Replayer(call = caller::call)
+                val limit = options.timeoutSeconds?.seconds ?: Duration.INFINITE
+                val summary = withTimeoutOrNull(limit) { repeatActions(actions, replayer) }
+                if (summary == null) ReportRecorder.endRun("failed", error = "Timed out after ${options.timeoutSeconds} s")
+                else ReportRecorder.endRun("completed", finalOutput = summary)
+            }
+            currentJob = job
+            try {
+                job.await()
+                "Replay finished"
+            } catch (e: CancellationException) {
+                ReportRecorder.endRun("stopped")
+                currentCoroutineContext().ensureActive()
+                "Replay stopped"
+            } catch (e: Exception) {
+                ReportRecorder.endRun("failed", error = e.message)
+                "Replay failed: ${e.message}"
+            } finally {
+                currentJob = null
+            }
+        }
+    }
+
+    /** Returns one line per action, in the format of the agent's own summary. */
+    private suspend fun repeatActions(actions: List<ReplayAction>, replayer: Replayer): String = buildString {
+        actions.forEachIndexed { i, action ->
+            currentCoroutineContext().ensureActive()
+            val result = replayer.perform(action)
+            ReportRecorder.recordToolCall(ToolCall(action.tool, action.args, result))
+            ReportRecorder.captureScreenshot(action.tool)
+            val problems = CrashMonitor.poll()
+            ReportRecorder.recordProblems(problems)
+
+            val worked = ReplayPlan.succeeded(result) || action.optional
+            val reason = problems.firstOrNull()?.let { "the app had a problem: ${it.kind} ${it.detail}" } ?: result.lineSequence().first()
+            val passed = worked && problems.isEmpty()
+            appendLine("Step ${i + 1}: ${if (passed) "PASS" else "FAIL"} — $reason")
+            if (!passed) return@buildString
+        }
+    }
+
+    private fun toolSets(): List<ToolSet> =
+        listOf(MobileTestTools(), WaitTools(), GestureTools(), DialogTools(), StateTools(), DeviceTools(), AppHealthTools())
+
+    /** Opens the report and gets the device ready. Returns what is wrong, with the report closed, or null to go on. */
+    private fun prepare(
+        goal: String,
+        packageName: String,
+        steps: List<String>,
+        persona: Persona?,
+        options: RunOptions,
+        mode: String
+    ): String? {
+        // Before the report starts, because the recording needs to know its device.
+        val noDevice = AdbUtils.connect(options.deviceSerial)
+        ReportRecorder.startRun(goal, packageName, steps, config, persona?.id, options, mode)
+        LoopGuard.start()
+        val problem = noDevice ?: run {
+            CrashMonitor.start(packageName)
+            options.setup.apply(packageName)?.let { "Setup: $it" }
+        }
+        if (problem != null) {
+            LoopGuard.finish()
+            ReportRecorder.endRun("failed", error = problem)
+        }
+        return problem
+    }
+
     private suspend fun run(
         goal: String,
         packageName: String,
@@ -109,20 +200,7 @@ object MobileTestAgent {
         val executor = model.createExecutor(config.llmMaxAttempts)
         val resultDeferred = CompletableDeferred<String>()
 
-        val mode = if (exploring) "explore" else "scenario"
-        // Before the report starts, because the recording needs to know its device.
-        val noDevice = AdbUtils.connect(options.deviceSerial)
-        ReportRecorder.startRun(goal, appPackage, steps, config, persona?.id, options, mode)
-        if (noDevice != null) {
-            ReportRecorder.endRun("failed", error = noDevice)
-            executor.close()
-            return@supervisorScope "Agent failed: $noDevice"
-        }
-        CrashMonitor.start(appPackage)
-        LoopGuard.start()
-        options.setup.apply(appPackage)?.let { problem ->
-            LoopGuard.finish()
-            ReportRecorder.endRun("failed", error = "Setup: $problem")
+        prepare(goal, appPackage, steps, persona, options, if (exploring) "explore" else "scenario")?.let { problem ->
             executor.close()
             return@supervisorScope ReportRecorder.redact("Agent failed: $problem")
         }
@@ -142,13 +220,7 @@ object MobileTestAgent {
         )
 
         val toolRegistry = ToolRegistry {
-            tools(MobileTestTools())
-            tools(WaitTools())
-            tools(GestureTools())
-            tools(DialogTools())
-            tools(StateTools())
-            tools(DeviceTools())
-            tools(AppHealthTools())
+            toolSets().forEach { tools(it) }
             if (exploring) tools(ExplorationTools())
         }
 

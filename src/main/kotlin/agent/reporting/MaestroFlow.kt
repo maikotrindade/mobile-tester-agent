@@ -15,10 +15,10 @@ import kotlinx.serialization.json.jsonPrimitive
  */
 object MaestroFlow {
     private val AT = Regex("""\((\d+),(\d+)\)""")
-    private val LABEL = Regex(""" on '(.*)'""", RegexOption.DOT_MATCHES_ALL)
-    private val TYPED_INTO = Regex("""' into '(.*?)'(?: \(password field\))?(?:, but the field shows .*|\. The field could not be read back\.)?$""", RegexOption.DOT_MATCHES_ALL)
+    val LABEL = Regex(""" on '(.*)'""", RegexOption.DOT_MATCHES_ALL)
+    val TYPED_INTO = Regex("""' into '(.*?)'(?: \(password field\))?(?:, but the field shows .*|\. The field could not be read back\.)?$""", RegexOption.DOT_MATCHES_ALL)
     private val CHANGES = Regex("""\n(?=Changed on screen:\n|No visible change\.|The screen could not be read)""")
-    private val PRESSED = Regex("""^OK: (?:long-pressed|double-tapped) '(.*)'$""", RegexOption.DOT_MATCHES_ALL)
+    val PRESSED = Regex("""^OK: (?:long-pressed|double-tapped) '(.*)'$""", RegexOption.DOT_MATCHES_ALL)
     private val DIALOG_BUTTON = Regex("""^OK: pressed '(.*?)' in dialog """)
     private val SCREEN = listOf(Regex("""(?:^OK:| on) (\d+)x(\d+)"""), Regex(""""w":(\d+),"h":(\d+)"""))
     private val REGEX_SPECIAL = Regex("""[\\^$.|?*+()\[\]{}]""")
@@ -39,8 +39,7 @@ object MaestroFlow {
         var texts = 0
         calls.forEach { call ->
             val args = arguments(call.args)
-            // Actions also list what changed on screen: only the first part is about the action itself.
-            val result = CHANGES.split(call.result.orEmpty(), 2).first()
+            val result = withoutChanges(call.result.orEmpty())
             val done = result.startsWith("OK") || result.startsWith("TAPPED") || result.startsWith("VISIBLE")
             if (!done) return@forEach
             when (call.toolName) {
@@ -93,11 +92,15 @@ object MaestroFlow {
         // "@e5" is a reference to one snapshot of the screen: it means nothing in another run.
         val name = label(result) ?: asked?.takeIf { it.isNotBlank() && !it.startsWith("@") }?.let(::contains)
         if (name != null) return "- tapOn:\n    ${selector(name)}"
-        val (x, y) = AT.find(result)?.destructured?.let { (x, y) -> x.toInt() to y.toInt() }
-            ?: return "# Not exported, add it by hand: a tap with no position"
+        val (x, y) = position(result) ?: return "# Not exported, add it by hand: a tap with no position"
         val point = screen?.let { (w, h) -> "${x * 100 / w}%,${y * 100 / h}%" } ?: "$x,$y"
         return "- tapOn:\n    point: ${quote(point)} # no name: breaks when the layout moves"
     }
+
+    /** Actions also list what changed on screen: only the first part is about the action itself. */
+    fun withoutChanges(result: String) = CHANGES.split(result, 2).first()
+
+    fun position(result: String) = AT.find(result)?.destructured?.let { (x, y) -> x.toInt() to y.toInt() }
 
     private fun swipe(start: String, end: String) = "- swipe:\n    start: ${quote(start)}\n    end: ${quote(end)}"
 
@@ -129,7 +132,7 @@ object MaestroFlow {
     /** A YAML double-quoted scalar: JSON strings are valid ones. */
     private fun quote(text: String) = Json.encodeToString(text)
 
-    private fun arguments(json: String?): Map<String, String> = try {
+    fun arguments(json: String?): Map<String, String> = try {
         Json.parseToJsonElement(json.orEmpty()).jsonObject.mapValues { it.value.jsonPrimitive.contentOrNull.orEmpty() }
     } catch (_: IllegalArgumentException) {
         emptyMap()

@@ -14,6 +14,12 @@ internal val PACKAGE_NAME = Regex("""[A-Za-z][A-Za-z0-9_-]*(\.[A-Za-z0-9_-]+)+""
 private val CHECK = Regex("""(?i)\b(verify|check|confirm|assert|ensure|expect|visible|shown|displayed)""")
 private val OPENS_APP = Regex("""(?i)\b(open|launch|start) the app\b""")
 
+/** What is wrong with the options that every kind of run takes. */
+internal fun runErrors(setup: AppSetup, timeoutSeconds: Int?): List<String> = buildList {
+    setup.grantPermissions.filterNot(AppSetup.PERMISSION::matches).forEach { add("Invalid permission: $it") }
+    if (timeoutSeconds != null && timeoutSeconds <= 0) add("timeoutSeconds must be a positive number")
+}
+
 /** Checks a scenario without a device or an LLM. Errors stop a run; warnings only predict trouble. */
 fun AgentRequest.validate(): ValidationResult {
     val errors = buildList {
@@ -21,8 +27,7 @@ fun AgentRequest.validate(): ValidationResult {
         if (packageName.isBlank()) add("Missing packageName")
         else if (!PACKAGE_NAME.matches(packageName)) add("Invalid packageName: $packageName")
         if (steps.isEmpty()) add("Missing steps")
-        setup.grantPermissions.filterNot(AppSetup.PERMISSION::matches).forEach { add("Invalid permission: $it") }
-        if (timeoutSeconds != null && timeoutSeconds <= 0) add("timeoutSeconds must be a positive number")
+        addAll(runErrors(setup, timeoutSeconds))
         steps.forEachIndexed { i, step -> if (step.isBlank()) add("Step ${i + 1} is blank") }
         addAll(Assertions.validate(assertions))
     }

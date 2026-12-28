@@ -1,0 +1,24 @@
+package server.model
+
+import agent.model.AppSetup
+import agent.model.RunOptions
+import kotlinx.serialization.Serializable
+
+@Serializable
+data class ReplayRequest(
+    /** The values the report masked, such as a typed password, in the order they were used. */
+    val values: List<String> = emptyList(),
+    val setup: AppSetup = AppSetup(),
+    val timeoutSeconds: Int? = null,
+    val deviceSerial: String? = null
+)
+
+/** The values were masked for a reason, so they are masked in the new report too. */
+fun ReplayRequest.toRunOptions() = RunOptions(
+    secrets = values,
+    timeoutSeconds = timeoutSeconds,
+    setup = setup,
+    deviceSerial = deviceSerial?.takeIf { it.isNotBlank() }
+)
+
+fun ReplayRequest.validate(): List<String> = runErrors(setup, timeoutSeconds)

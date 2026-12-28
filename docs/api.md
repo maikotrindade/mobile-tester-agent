@@ -310,12 +310,40 @@ Lists past runs, newest first. Each run is kept in its own folder under `$HOME_P
 | `packageName` | Only runs of this app |
 | `limit` | At most this many runs |
 
-Each entry has `runId`, `startedAt`, `mode` (`scenario` or `explore`), `scenario`, `packageName`, `status`, `outcome`, `model`, `durationMs`, `totalTokens`, `toolCalls`, `stepsPassed`, `stepsTotal`, `assertionsPassed`, `assertionsTotal` and `score`.
+Each entry has `runId`, `startedAt`, `mode` (`scenario`, `explore` or `replay`), `scenario`, `packageName`, `status`, `outcome`, `model`, `durationMs`, `totalTokens`, `toolCalls`, `stepsPassed`, `stepsTotal`, `assertionsPassed`, `assertionsTotal` and `score`.
 
 - `GET /runs/{runId}` returns the full manifest, in the same format as `GET /report`.
 - `GET /runs/{runId}/markdown` returns a summary to paste into a pull request or an issue: outcome, cost, steps, assertions, app problems and findings.
 - `GET /runs/{runId}/flow` and `GET /runs/{runId}/findings` work like [`GET /report/flow`](#get-reportflow) and [`GET /report/findings`](#get-reportfindings).
 - `GET /runs/{runId}/file?path=…` returns one of its screenshots or recordings.
+
+### `POST /runs/{runId}/replay`
+
+Repeats what a run did, with no model: no tokens, and usually faster. **Synchronous**, and answers with the manifest of the new run, whose `mode` is `replay`. `POST /stop-test` stops it.
+
+```bash
+curl -X POST http://localhost:8080/runs/20260101-100000-000/replay -d '{ "values": ["hunter2"] }'
+```
+
+The body is optional:
+
+| Field | Meaning |
+|---|---|
+| `values` | The values the report masked, such as a typed password, in the order they were used |
+| `setup`, `timeoutSeconds`, `deviceSerial` | As in [`POST /run-test`](#post-run-test). The original `setup` is not in the report, so send it again |
+
+- Each action that worked is a step of the new report. Failed actions and those that only looked at the screen are left out.
+- Elements are found by name, for up to 10 seconds. Of several with the same name, the one nearest to the recorded tap is used. One with no name is tapped by position.
+- The checks the agent made are made again. The replay stops at the first action that no longer works, or when the app crashes, and its `outcome` is `FAILED`.
+- A system dialog that does not come back is skipped.
+
+A failed replay means that the app no longer follows the recorded path. That can be a bug or an intended change, so run the scenario itself before you report one.
+
+| Status | When |
+|---|---|
+| `400` | The report has no actions because logs were off, the number of `values` is wrong, or a pressed or dragged element has no name |
+| `404` | The run is unknown or no longer kept |
+| `409` | Another run is in progress |
 
 ### `GET /runs/compare?baseline={runId}&current={runId}`
 
@@ -331,7 +359,7 @@ What changed between two runs. Every delta is current minus baseline.
 
 ### `GET /runs/trend?scenario={goal}`
 
-How the finished runs of one scenario behave over time. Takes the same filters as `GET /runs`.
+How the finished runs of one scenario behave over time. Takes the same filters as `GET /runs`. Replays are left out.
 
 | Field | Meaning |
 |---|---|

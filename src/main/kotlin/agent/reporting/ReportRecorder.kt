@@ -56,7 +56,7 @@ data class ReportManifest(
     var finalOutput: String? = null,
     var error: String? = null,
     val persona: String? = null,
-    /** "scenario" follows given steps, "explore" looks for problems and has no steps or outcome. */
+    /** "scenario" follows given steps, "explore" looks for problems and has no steps or outcome, "replay" repeats a run. */
     val mode: String = "scenario",
     val findings: MutableList<Finding> = mutableListOf(),
     /** The run was cut short because its actions kept showing the same screens. */

@@ -9,6 +9,16 @@ import kotlin.test.assertEquals
 
 class ExploreRoutesTest {
 
+    @Test
+    fun `refuses to replay a run that is gone`() = testApplication {
+        application {
+            configureHTTP()
+            configureRouting()
+        }
+        val response = client.post("/runs/20200101-000000-000/replay")
+        assertEquals(HttpStatusCode.NotFound to "Run not found", response.status to response.bodyAsText())
+    }
+
     /** Every case is refused before a device or a model is used. */
     @Test
     fun `refuses requests that cannot run`() = testApplication {

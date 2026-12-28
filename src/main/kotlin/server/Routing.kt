@@ -7,6 +7,8 @@ import agent.executor.ApiKeys
 import agent.executor.ModelProvider
 import agent.model.RunOptions
 import agent.persona.Personas
+import agent.replay.ReplayException
+import agent.replay.ReplayPlan
 import agent.reporting.Redactor
 import agent.reporting.ReportRecorder
 import agent.tool.mobile.test.utils.AdbUtils
@@ -16,11 +18,14 @@ import io.ktor.server.plugins.BadRequestException
 import io.ktor.server.request.*
 import io.ktor.server.response.*
 import io.ktor.server.routing.*
+import kotlinx.serialization.SerializationException
+import kotlinx.serialization.json.Json
 import server.model.AgentRequest
 import server.model.ApiKeyRequest
 import server.model.ExploreRequest
 import server.model.MobileTesterConfigAPI
 import server.model.PACKAGE_NAME
+import server.model.ReplayRequest
 import server.model.modelsResponse
 import server.model.toExploreResponse
 import server.model.toMobileConfig
@@ -179,6 +184,30 @@ fun Application.configureRouting() {
         }
 
         runRoutes { ReportRecorder.store }
+
+        post("/runs/{id}/replay") {
+            try {
+                val recorded = ReportRecorder.store.find(call.parameters["id"].orEmpty())
+                    ?: return@post call.respondText("Run not found", status = HttpStatusCode.NotFound)
+                // The body is optional.
+                val request = call.receiveText().ifBlank { "{}" }.let { Json.decodeFromString<ReplayRequest>(it) }
+                val errors = request.validate()
+                if (errors.isNotEmpty()) {
+                    return@post call.respondText(errors.joinToString("\n"), status = HttpStatusCode.BadRequest)
+                }
+                val actions = ReplayPlan.of(recorded, request.values)
+                val result = MobileTestAgent.replay(recorded, actions, request.toRunOptions())
+                println(result)
+                call.respondManifest(ReportRecorder.latestDir, "No report available")
+            } catch (e: ReplayException) {
+                call.respondText(e.message.orEmpty(), status = HttpStatusCode.BadRequest)
+            } catch (e: SerializationException) {
+                // The message can quote the body, which may hold secrets.
+                call.respondText("Invalid request body", status = HttpStatusCode.BadRequest)
+            } catch (e: AgentBusyException) {
+                call.respondText(e.message.orEmpty(), status = HttpStatusCode.Conflict)
+            }
+        }
 
         post("/config") {
             try {
