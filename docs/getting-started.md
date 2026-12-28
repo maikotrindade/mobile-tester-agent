@@ -154,7 +154,7 @@ curl -X POST http://localhost:8080/run-test \
 The backend will:
 
 1. Connect to the device (`AdbUtils.connectDevice`).
-2. Wake the screen, dismiss the keyguard, force-stop any stale instance, `monkey`-launch the package, verify foreground.
+2. Wake the screen, dismiss the keyguard, force-stop any stale instance, launch the package on its first screen, verify foreground.
 3. Run the LLM ↔ tool loop until each step is verified.
 4. Return a PASS/FAIL summary as the HTTP response body.
 

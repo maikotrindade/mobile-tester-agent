@@ -139,12 +139,12 @@ object AdbUtils {
     }
 
     /**
-     * Launches an app by package via monkey, then verifies it reached the foreground.
+     * Launches an app by package on its first screen, then verifies it reached the foreground.
      * Polls for up to ~6s; if the process is alive but foreground detection still races
      * (common on the Pixel launcher transition), treat it as success rather than a false alarm.
      */
     fun launchAndVerify(packageName: String): String {
-        val launch = runAdb(
+        val launch = launchCleared(packageName) ?: runAdb(
             "shell", "monkey", "-p", packageName,
             "-c", "android.intent.category.LAUNCHER", "1"
         )
@@ -162,6 +162,22 @@ object AdbUtils {
         }
         val fg = foregroundPackage() ?: "unknown"
         return "ERROR: launched '$packageName' but foreground is '$fg' after retry"
+    }
+
+    /**
+     * Starts the app with a cleared task (NEW_TASK | CLEAR_TASK). A screen of another package on top of the
+     * app's own, such as a browser tab, survives a force-stop, and monkey would bring it back to the front.
+     * Returns null when the app has no single launcher activity.
+     */
+    private fun launchCleared(packageName: String): String? {
+        val activity = runAdb(
+            "shell", "cmd", "package", "resolve-activity", "--brief", "-c", "android.intent.category.LAUNCHER", packageName
+        ).lines().last().trim()
+        if (!activity.startsWith("$packageName/")) return null
+        return runAdb(
+            "shell", "am start -a android.intent.action.MAIN -c android.intent.category.LAUNCHER " +
+                    "-f 0x10008000 -n ${TextInput.shellQuote(activity)}"
+        )
     }
 
     fun deviceInformation(): String {
