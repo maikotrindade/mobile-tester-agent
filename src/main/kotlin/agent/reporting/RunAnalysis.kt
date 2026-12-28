@@ -54,7 +54,7 @@ private fun ReportManifest.checks(): Map<String, Verdict> = buildMap {
     assertions.forEach { put("Assertion: ${it.id}", if (it.passed) Verdict.PASS else Verdict.FAIL) }
 }
 
-/** How the finished runs of a scenario behave over time. */
+/** How the finished runs of a scenario behave over time. Replays are left out: they do not test the agent. */
 @Serializable
 data class RunTrend(
     /** Share of the runs that passed, or null without runs. */
@@ -68,7 +68,7 @@ data class RunTrend(
 )
 
 fun trendOf(newestFirst: List<RunSummary>): RunTrend {
-    val runs = newestFirst.filter { it.outcome != null }.reversed()
+    val runs = newestFirst.filter { it.outcome != null && it.mode != "replay" }.reversed()
     val passed = runs.map { it.outcome == Outcome.PASSED }
     return RunTrend(
         passRate = if (runs.isEmpty()) null else passed.count { it }.toDouble() / runs.size,

@@ -301,6 +301,15 @@ describe('an exploratory report', () => {
   });
 });
 
+describe('a replay report', () => {
+  it('says that no model was used', async () => {
+    serve({ ...manifest, mode: 'replay', model: null });
+    await show('/reports');
+    expect(screen.getByText('None: repeats a recorded run')).toBeVisible();
+    expect(await violations()).toEqual([]);
+  });
+});
+
 describe('navigation', () => {
   it('moves focus to the new page heading and updates the title', async () => {
     await show('/');
