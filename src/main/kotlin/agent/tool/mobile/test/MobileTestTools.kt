@@ -21,7 +21,7 @@ class MobileTestTools : ToolSet {
     @Tool
     @LLMDescription(
         "Connect the device/emulator and launch the target app via ADB. Call ONCE as the first action. " +
-                "Connects ADB, wakes the screen, force-stops any stale instance, launches the package via monkey, " +
+                "Connects ADB, wakes the screen, force-stops any stale instance, launches the package on its first screen, " +
                 "then verifies the package is foreground. After this returns OK the app IS open — do NOT tap " +
                 "a launcher icon or home screen to open it. " +
                 "Returns 'OK: launched <package> (foreground confirmed)' and what is on screen, or 'ERROR: ...'."

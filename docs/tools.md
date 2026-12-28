@@ -51,7 +51,7 @@ Defined in [agent/tool/mobile/test/MobileTestTools.kt](../src/main/kotlin/agent/
 ### Lifecycle
 
 #### `startTestingScenario(appPackage: String): String`
-First action in every run. Connects ADB, wakes screen, dismisses keyguard, force-stops any stale instance, launches the package via `monkey`, and **verifies** it reached the foreground. On success the target app is already on screen — the model is forbidden from "manually" tapping a launcher icon.
+First action in every run. Connects ADB, wakes screen, dismisses keyguard, force-stops any stale instance, launches the package on its first screen, and **verifies** it reached the foreground. On success the target app is already on screen — the model is forbidden from "manually" tapping a launcher icon.
 
 Calling it a second time in the same run is a hard no-op: the tool tracks a `scenarioStarted` flag and returns an `ERROR` directing the LLM to proceed with Step 1 instead of restarting the app mid-test.
 
@@ -259,7 +259,7 @@ The `@Tool` methods are thin wrappers — the real work lives in three utility o
 * **`getDevices()`** — parses `adb devices` output into a list, dropping the header.
 * **`connectDevice()`** — restarts the adb server if any devices are offline, then picks a target: the device the run asked for with `deviceSerial`, otherwise an emulator, otherwise the first online device. The adb server is left alone when a run asks for a device.
 * **`foregroundPackage()`** — checks `mCurrentFocus` / `mFocusedApp` from `dumpsys window` first, then falls back to the last `ACTIVITY` entry from `dumpsys activity top`. Multiple sources avoid false negatives during launcher transitions.
-* **`launchAndVerify(packageName)`** — `monkey -p <pkg> -c android.intent.category.LAUNCHER 1`, then polls `foregroundPackage()` for up to ~6s. If the process is alive (`pidof`) but foreground detection still races, treats it as success rather than failing the run.
+* **`launchAndVerify(packageName)`** — `am start` on the launcher activity with a cleared task, so no screen of another app left by an earlier run comes back. Falls back to `monkey` for an app with several launcher activities. Then polls `foregroundPackage()` for up to ~6s. If the process is alive (`pidof`) but foreground detection still races, treats it as success rather than failing the run.
 * **`deviceInformation()`** — multi-prop dump for diagnostics.
 
 ### `UiAutomatorUtils` — hierarchy + interaction
