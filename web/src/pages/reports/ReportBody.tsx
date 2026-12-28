@@ -55,6 +55,7 @@ export function ReportBody({ manifest, children }: { manifest: ReportManifest; c
             <div><dt>{t('reports.duration')}</dt><dd>{formatDuration(manifest.durationMs)}</dd></div>
           )}
           {manifest.model && <div><dt>{t('reports.model')}</dt><dd><code>{manifest.model}</code></dd></div>}
+          {manifest.mode === 'replay' && <div><dt>{t('reports.model')}</dt><dd>{t('reports.replayed')}</dd></div>}
           <div><dt>{t('reports.toolCalls')}</dt><dd>{number(toolCalls)}</dd></div>
           {manifest.usage.totalTokens > 0 && <div><dt>{t('reports.tokens')}</dt><dd>{number(manifest.usage.totalTokens)}</dd></div>}
           {manifest.performance && (

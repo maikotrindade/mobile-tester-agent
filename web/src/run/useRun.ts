@@ -77,7 +77,7 @@ export interface ReportManifest {
   performance?: { frames: number; jankyFrames: number; frameP90Ms: number; frameP95Ms: number; memoryMb?: number | null } | null;
   events: ReportEvent[];
   /** Missing in reports written by an older backend. */
-  mode?: 'scenario' | 'explore';
+  mode?: 'scenario' | 'explore' | 'replay';
   persona?: string | null;
   /** The run was cut short because its actions kept showing the same screens. */
   stuck?: boolean;
