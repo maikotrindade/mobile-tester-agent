@@ -1,5 +1,7 @@
 """Run with: python3 -m unittest discover skills/tests"""
+import json
 import sys
+import tempfile
 import unittest
 from pathlib import Path
 from unittest import mock
@@ -40,6 +42,31 @@ class JudgeTest(unittest.TestCase):
 
     def test_a_crashed_agent_is_no_test_result(self):
         self.assertEqual(e2e.INFRA, judge(body="Agent failed: timed out after 5 s")[0])
+
+
+class RunOnceTest(unittest.TestCase):
+    def paths(self, headers):
+        """The paths read after a run whose report has a screenshot and does not pass."""
+        asked = []
+        report = manifest(status="failed", events=[{"type": "screenshot", "screenshotPath": "screenshots/1.png"}])
+
+        def request(method, path, body=None, timeout=15):
+            asked.append(path)
+            if path == "/run-test":
+                return 200, headers, BODY.encode()
+            return 200, {}, b"png" if "/file?" in path else json.dumps(report).encode()
+
+        with tempfile.TemporaryDirectory() as out, mock.patch.object(e2e, "request", request), \
+                mock.patch.object(e2e, "read_screen", return_value=(NODES, "<hierarchy/>")):
+            e2e.run_once(SCENARIO, Path(out), 5)
+        return asked[1:]
+
+    def test_reads_the_report_of_its_own_run(self):
+        self.assertEqual(["/runs/20260101-100000-000", "/runs/20260101-100000-000/file?path=screenshots/1.png"],
+                         self.paths({"X-Run-Id": "20260101-100000-000"}))
+
+    def test_reads_the_latest_report_when_the_backend_sends_no_id(self):
+        self.assertEqual(["/report", "/report/file?path=screenshots/1.png"], self.paths({}))
 
 
 class DeviceTest(unittest.TestCase):

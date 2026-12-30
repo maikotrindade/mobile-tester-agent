@@ -45,15 +45,16 @@ class InfraError(Exception):
 
 # --- backend and device ---------------------------------------------------------------
 
-def http(method, path, body=None, timeout=15):
+def request(method, path, body=None, timeout=15):
+    """Return (status, headers, body)."""
     data = json.dumps(body).encode() if body is not None else None
     req = urllib.request.Request(BASE_URL + path, data=data, method=method,
                                  headers={"Content-Type": "application/json"})
     try:
         with urllib.request.urlopen(req, timeout=timeout) as res:
-            return res.status, res.read()
+            return res.status, res.headers, res.read()
     except urllib.error.HTTPError as e:
-        return e.code, e.read()
+        return e.code, e.headers, e.read()
     except TimeoutError:
         raise
     except urllib.error.URLError as e:
@@ -64,8 +65,14 @@ def http(method, path, body=None, timeout=15):
         raise InfraError(f"backend connection dropped: {e}") from e
 
 
-def get_manifest():
-    status, body = http("GET", "/report")
+def http(method, path, body=None, timeout=15):
+    status, _, body = request(method, path, body, timeout)
+    return status, body
+
+
+def get_manifest(run_id=None):
+    """The report of a run, or of the latest one when the id is unknown."""
+    status, body = http("GET", f"/runs/{run_id}" if run_id else "/report")
     return json.loads(body) if status == 200 else None
 
 
@@ -263,8 +270,10 @@ def run_once(scenario, out, timeout):
     if DEVICE:
         payload["deviceSerial"] = DEVICE
     began = datetime.datetime.now()
+    run_id = None  # stays unknown after a timeout, or with an older backend
     try:
-        status, raw = http("POST", "/run-test", payload, timeout)
+        status, headers, raw = request("POST", "/run-test", payload, timeout)
+        run_id = headers.get("X-Run-Id")
         body = raw.decode("utf-8", "replace").strip()
     except TimeoutError:
         http("POST", "/stop-test")
@@ -277,17 +286,18 @@ def run_once(scenario, out, timeout):
         (out / "final-screen.xml").write_text(xml, encoding="utf-8")
     except (InfraError, ET.ParseError, subprocess.TimeoutExpired) as e:
         screen_problem = str(e)
-    manifest = get_manifest()
+    manifest = get_manifest(run_id)
     verdict, reasons, steps = judge(scenario, status, body, manifest, nodes, screen_problem)
 
     (out / "response.txt").write_text(body, encoding="utf-8")
     if manifest:
         (out / "manifest.json").write_text(json.dumps(manifest, indent=2, ensure_ascii=False), encoding="utf-8")
+        files = f"/runs/{run_id}/file" if run_id else "/report/file"
         if verdict != PASS:  # the backend only keeps recent runs
             for e in manifest["events"]:
                 rel = e.get("screenshotPath")
                 if rel:
-                    code, png = http("GET", "/report/file?path=" + urllib.parse.quote(rel))
+                    code, png = http("GET", f"{files}?path=" + urllib.parse.quote(rel))
                     if code == 200:
                         (out / Path(rel).name).write_bytes(png)
     result = {"verdict": verdict, "reasons": reasons, "seconds": seconds, "steps": steps}
