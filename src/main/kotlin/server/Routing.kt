@@ -63,7 +63,7 @@ fun Application.configureRouting() {
                             "\n######\n"
                 )
                 val result = MobileTestAgent.runAgent(goal, packageName, stepsAsStrings, persona, options)
-                call.respond(result)
+                call.respond(result.message)
             } catch (e: BadRequestException) {
                 call.respondInvalidBody(e)
             } catch (e: AgentBusyException) {

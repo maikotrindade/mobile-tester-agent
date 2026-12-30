@@ -1,5 +1,7 @@
 package server
 
+import agent.RunResult
+import agent.reporting.ReportEvent
 import agent.reporting.ReportManifest
 import agent.reporting.RunStore
 import agent.reporting.RunSummary
@@ -75,6 +77,27 @@ class RunRoutesTest {
         assertEquals(HttpStatusCode.BadRequest to "The report has no actions: was logging disabled?", empty.status to empty.bodyAsText())
         assertEquals("Invalid request body", client.post("/runs/$id/replay") { setBody("{\"values\": oops}") }.bodyAsText())
         assertEquals("Invalid permission: a;b", client.post("/runs/$id/replay") { setBody("""{"setup":{"grantPermissions":["a;b"]}}""") }.bodyAsText())
+    }
+
+    @Test
+    fun `a replay answers with its own run, also when another one has started since`() = testApplication {
+        val recorded = save(1) {
+            manifest(it).copy(events = mutableListOf(ReportEvent(1, "", "tool", "goBack", "{}", "OK", "OK")))
+        }
+        var own = ""
+        application {
+            configureHTTP()
+            routing {
+                runRoutes(replay = { _, _, _ ->
+                    own = save(2) { manifest(it) }
+                    save(3) { manifest(it).copy(status = "running") }
+                    RunResult(own, "Replay finished")
+                }) { store }
+            }
+        }
+        val response = client.post("/runs/$recorded/replay")
+        assertEquals(HttpStatusCode.OK, response.status)
+        assertEquals(own, Json.decodeFromString<ReportManifest>(response.bodyAsText()).runId)
     }
 
     @Test
