@@ -29,7 +29,7 @@ Then start the backend and a device, open your agent in the app's repository, an
 
 ## The runner
 
-`POST /run-test` answers `200` even when steps fail. [e2e.py](../skills/mobile-e2e-test-writer/scripts/e2e.py) decides the real result from the per-step verdicts, the tool calls in `GET /report`, and its own reading of the final screen. It needs only Python 3.9+ and `adb`.
+`POST /run-test` answers `200` even when steps fail. [e2e.py](../skills/mobile-e2e-test-writer/scripts/e2e.py) decides the real result from the per-step verdicts, the tool calls in the report of that run, and its own reading of the final screen. It needs only Python 3.9+ and `adb`.
 
 ```bash
 python3 skills/mobile-e2e-test-writer/scripts/e2e.py run e2e/scenarios/search.json --repeat 3

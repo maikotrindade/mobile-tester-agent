@@ -83,8 +83,8 @@ sequenceDiagram
             Strat-->>Agent: nodeFinish
         end
     end
-    Agent-->>Ktor: result string (PASS/FAIL per step)
-    Ktor-->>FE: 200 OK + body
+    Agent-->>Ktor: run id + result string (PASS/FAIL per step)
+    Ktor-->>FE: 200 OK + X-Run-Id header + body
 ```
 
 The two important loops live in the strategy:

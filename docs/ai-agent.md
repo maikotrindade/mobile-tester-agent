@@ -15,7 +15,7 @@ This is the heart of the system. A [Koog](https://docs.koog.ai) `AIAgent` reason
 [agent/MobileTestAgent.kt](../src/main/kotlin/agent/MobileTestAgent.kt) is a Kotlin `object` (process-wide singleton). It holds the mutable `MobileTesterConfig` and exposes:
 
 ```kotlin
-suspend fun runAgent(goal: String, packageName: String, steps: List<String>): String
+suspend fun runAgent(goal: String, packageName: String, steps: List<String>): RunResult
 fun updateConfiguration(newConfig: MobileTesterConfig)
 ```
 
@@ -29,7 +29,7 @@ fun updateConfiguration(newConfig: MobileTesterConfig)
 3. **Instantiates the Koog `AIAgent`** with the chosen executor, the shared [TestingStrategy](../src/main/kotlin/agent/strategy/TestingStrategy.kt), the config, and the registry.
 4. **Installs event handlers** via Koog's `handleEvents` feature: agent-starting log, per-tool-call log, failure log, and a `CompletableDeferred<String>` completion hook that captures the final result.
 5. **Builds the scenario text** (Goal + App package + numbered steps) and calls `agent.run(testScenario)`.
-6. **Awaits** the deferred and returns the result string.
+6. **Awaits** the deferred and returns a `RunResult`: the result string and the run id, read while the run still holds the lock.
 
 ### Why a singleton?
 
