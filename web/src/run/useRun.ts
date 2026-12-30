@@ -123,6 +123,8 @@ export type Run =
       outcome: 'passed' | 'failed' | 'unclear' | 'stopped' | 'error';
       verdicts: Map<number, Verdict>;
       message: Message;
+      /** Finds the report of this run. Missing when the request failed, or with an older backend. */
+      runId?: string;
       /** Raw agent summary, shown when no verdict could be read from it. */
       summary?: string;
     };

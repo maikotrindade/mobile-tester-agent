@@ -80,7 +80,7 @@ export function RunBoard({ scenarioId, packageName, missingApp, edited, runLabel
             <span>
               <strong>{t(done.message.key, done.message.vars)}</strong>
               {edited && <> {t('home.beforeEdits')}</>}
-              {done.outcome !== 'error' && <> <Link to="/reports">{t('home.viewReport')}</Link></>}
+              {done.outcome !== 'error' && <> <Link to={done.runId ? `/reports/${done.runId}` : '/reports'}>{t('home.viewReport')}</Link></>}
             </span>
           </p>
         )}

@@ -268,6 +268,18 @@ describe('exploring an app', () => {
     expect(post.mock.calls[0][1]).toMatchObject({ persona: 'large-text' });
   });
 
+  it.each([
+    ['its own report', { 'x-run-id': '20251231-100000-000' }, '/reports/20251231-100000-000'],
+    ['the latest report when the backend sends no id', {}, '/reports'],
+  ])('links a finished run to %s', async (_, headers, href) => {
+    localStorage.setItem('packageName', 'com.example');
+    vi.spyOn(axios, 'post').mockResolvedValue({ data: 'Step 1: PASS\nStep 2: PASS', headers });
+    await show('/');
+    fireEvent.click(screen.getByRole('button', { name: /^Sign in works/ }));
+    await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Run test' })); });
+    expect(screen.getByRole('link', { name: 'View the report' })).toHaveAttribute('href', href);
+  });
+
   it('runs on the chosen device, and offers only those that are online', async () => {
     localStorage.setItem('packageName', 'com.example');
     const post = vi.spyOn(axios, 'post').mockResolvedValue({ data: 'Step 1: PASS\nStep 2: PASS' });
