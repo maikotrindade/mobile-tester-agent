@@ -23,6 +23,8 @@ data class ExploreRequest(
 
 @Serializable
 data class ExploreResponse(
+    /** Finds the full report in `/runs/{id}`. */
+    val runId: String,
     val status: String,
     val summary: String,
     val stuck: Boolean,
@@ -31,6 +33,7 @@ data class ExploreResponse(
 )
 
 fun ReportManifest.toExploreResponse() = ExploreResponse(
+    runId = runId,
     status = status,
     summary = finalOutput ?: error.orEmpty(),
     stuck = stuck,

@@ -97,6 +97,7 @@ class RunRoutesTest {
         }
         val response = client.post("/runs/$recorded/replay")
         assertEquals(HttpStatusCode.OK, response.status)
+        assertEquals(own, response.headers[RUN_ID_HEADER])
         assertEquals(own, Json.decodeFromString<ReportManifest>(response.bodyAsText()).runId)
     }
 

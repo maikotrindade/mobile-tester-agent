@@ -28,6 +28,9 @@ import server.model.toRunOptions
 import server.model.validate
 import java.io.File
 
+/** Tells the caller which run answered, to find its report in `/runs/{id}`. */
+const val RUN_ID_HEADER = "X-Run-Id"
+
 /** History of past runs. [store] is resolved per request because it needs HOME_PATH. */
 fun Route.runRoutes(
     replay: suspend (ReportManifest, List<ReplayAction>, RunOptions) -> RunResult = MobileTestAgent::replay,
@@ -90,6 +93,7 @@ fun Route.runRoutes(
             val actions = ReplayPlan.of(recorded, request.values)
             val result = replay(recorded, actions, request.toRunOptions())
             println(result.message)
+            call.response.header(RUN_ID_HEADER, result.runId)
             call.respondManifest(store().dir(result.runId), "No report available")
         } catch (e: ReplayException) {
             call.respondText(e.message.orEmpty(), status = HttpStatusCode.BadRequest)
