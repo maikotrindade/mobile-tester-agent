@@ -7,6 +7,7 @@ const TEST_MINUTES = 3;
 const EXPLORE_MINUTES = 20;
 
 interface Exploration {
+  runId?: string;
   status: ReportManifest['status'];
   summary: string;
   findings: Finding[];
@@ -26,8 +27,8 @@ function describeError(err: unknown, minutes = TEST_MINUTES): Message {
   return { key: 'home.errNetwork' };
 }
 
-function readResult(request: RunRequest, body: string): Run {
-  const done = { phase: 'done' as const, request, verdicts: parseVerdicts(body) };
+function readResult(request: RunRequest, body: string, runId?: string): Run {
+  const done = { phase: 'done' as const, request, runId, verdicts: parseVerdicts(body) };
   if (body.startsWith('Test stopped')) return { ...done, outcome: 'stopped', message: { key: 'home.testStopped' } };
   if (/^(Agent failed|Agent finished without result|Something went wrong)/.test(body)) {
     return { ...done, outcome: 'error', message: { key: 'home.errAgent', vars: { message: body } } };
@@ -52,8 +53,8 @@ function readResult(request: RunRequest, body: string): Run {
 }
 
 /** An exploration has no verdicts, so it never counts as passed. */
-function readExploration(request: RunRequest, { status, summary, findings }: Exploration): Run {
-  const done = { phase: 'done' as const, request, verdicts: new Map() };
+function readExploration(request: RunRequest, { runId, status, summary, findings }: Exploration): Run {
+  const done = { phase: 'done' as const, request, runId, verdicts: new Map() };
   if (status === 'stopped') return { ...done, outcome: 'stopped', message: { key: 'home.testStopped' } };
   if (status === 'failed') return { ...done, outcome: 'error', message: { key: 'home.errAgent', vars: { message: summary } } };
   const count = findings.length;
@@ -119,8 +120,8 @@ export function RunProvider({ children }: { children: ReactNode }) {
         setRun(readExploration(request, data));
         return;
       }
-      const { data } = await axios.post('/api/run-test', { goal, packageName, steps, persona, deviceSerial }, { timeout: TEST_MINUTES * 60_000 });
-      setRun(readResult(request, String(data)));
+      const { data, headers } = await axios.post('/api/run-test', { goal, packageName, steps, persona, deviceSerial }, { timeout: TEST_MINUTES * 60_000 });
+      setRun(readResult(request, String(data), headers?.['x-run-id']));
     } catch (err) {
       console.error('Test execution failed:', err);
       setRun({ phase: 'done', request, outcome: 'error', verdicts: new Map(), message: describeError(err, exploring ? EXPLORE_MINUTES : TEST_MINUTES) });

@@ -63,7 +63,8 @@ fun Application.configureRouting() {
                             "\n######\n"
                 )
                 val result = MobileTestAgent.runAgent(goal, packageName, stepsAsStrings, persona, options)
-                call.respond(result)
+                call.response.header(RUN_ID_HEADER, result.runId)
+                call.respond(result.message)
             } catch (e: BadRequestException) {
                 call.respondInvalidBody(e)
             } catch (e: AgentBusyException) {
@@ -93,8 +94,9 @@ fun Application.configureRouting() {
                 val goal = request.goal?.takeIf { it.isNotBlank() } ?: persona?.goal
                     ?: return@post call.respondText("Missing goal or persona", status = HttpStatusCode.BadRequest)
                 val options = RunOptions(request.secrets, deviceSerial = request.deviceSerial?.takeIf { it.isNotBlank() })
-                MobileTestAgent.explore(goal, request.packageName, persona, request.maxActions, options)
-                call.respond(checkNotNull(ReportRecorder.snapshot()).toExploreResponse())
+                val result = MobileTestAgent.explore(goal, request.packageName, persona, request.maxActions, options)
+                call.response.header(RUN_ID_HEADER, result.runId)
+                call.respond(checkNotNull(ReportRecorder.store.find(result.runId)).toExploreResponse())
             } catch (e: BadRequestException) {
                 call.respondText("Invalid request: ${e.message}", status = HttpStatusCode.BadRequest)
             } catch (e: AgentBusyException) {

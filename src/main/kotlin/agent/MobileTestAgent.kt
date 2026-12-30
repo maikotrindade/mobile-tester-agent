@@ -56,6 +56,9 @@ import kotlinx.coroutines.withTimeoutOrNull
 
 class AgentBusyException : IllegalStateException("A test is already running")
 
+/** How a run ended. [runId] finds its report, also when another run has started since. */
+data class RunResult(val runId: String, val message: String)
+
 object MobileTestAgent {
     private val runLock = Mutex()
     private val personaDevice = PersonaDevice()
@@ -89,17 +92,19 @@ object MobileTestAgent {
         steps: List<String>,
         persona: Persona? = null,
         options: RunOptions = RunOptions()
-    ): String = exclusive { run(goal, packageName, steps, persona, options, maxActions = null) }
+    ): RunResult = exclusive { run(goal, packageName, steps, persona, options, maxActions = null) }
 
     /** Looks for problems on the way to [goal], with no steps. The findings are in the report. */
-    suspend fun explore(goal: String, packageName: String, persona: Persona?, maxActions: Int, options: RunOptions): String =
+    suspend fun explore(goal: String, packageName: String, persona: Persona?, maxActions: Int, options: RunOptions): RunResult =
         exclusive { run(goal, packageName, steps = emptyList(), persona, options, maxActions) }
 
     /** One run at a time: they share the device, the report folder and the persona's settings. */
-    private suspend fun exclusive(block: suspend () -> String): String {
+    private suspend fun exclusive(block: suspend () -> String): RunResult {
         if (!runLock.tryLock()) throw AgentBusyException()
         try {
-            return block()
+            val message = ReportRecorder.redact(block())
+            // Read before the lock is released: the next run replaces it.
+            return RunResult(ReportRecorder.runId, message)
         } finally {
             restoreDevice()
             runLock.unlock()
@@ -202,7 +207,7 @@ object MobileTestAgent {
 
         prepare(goal, appPackage, steps, persona, options, if (exploring) "explore" else "scenario")?.let { problem ->
             executor.close()
-            return@supervisorScope ReportRecorder.redact("Agent failed: $problem")
+            return@supervisorScope "Agent failed: $problem"
         }
         val deviceSetup = persona?.let { personaDevice.apply(it, appPackage) }
 
@@ -343,7 +348,7 @@ object MobileTestAgent {
             }
         }
         try {
-            ReportRecorder.redact(resultDeferred.await())
+            resultDeferred.await()
         } finally {
             LoopGuard.finish()
             currentJob = null

@@ -87,6 +87,9 @@ object ReportRecorder {
     /** The run in progress, or else the last one, which may be from before a restart. */
     val latestDir: File? get() = if (manifest != null) rootDir else store.latestDir()
 
+    /** The run started last by this process. */
+    val runId: String get() = rootDir.name
+
     @Volatile private lateinit var rootDir: File
     private val manifestFile get() = File(rootDir, RunStore.MANIFEST)
     private val logFile get() = File(rootDir, "log.txt")

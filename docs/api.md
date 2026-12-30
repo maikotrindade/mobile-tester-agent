@@ -50,7 +50,7 @@ curl -X POST http://localhost:8080/run-test \
 
 ### Successful response
 
-`200 OK`, `text/plain` — the body is the agent's final assistant message, prefixed with `onAgentFinished: `:
+`200 OK`, `text/plain` — the body is the agent's final assistant message, prefixed with `onAgentFinished: `. The `X-Run-Id` header holds the id of the run. Use it to read the report from [`GET /runs/{runId}`](#get-runs): `GET /report` may already show a newer run.
 
 ```
 onAgentFinished: Step 1: PASS — Login button tapped, login screen shown.
@@ -100,7 +100,7 @@ curl -X POST http://localhost:8080/explore \
 
 ### Response
 
-`200 OK` with `status`, `summary`, `stuck`, `findings` and `problems` (crashes and ANRs logged by Android). `400` for an invalid request and `409` while another run is in progress.
+`200 OK` with `runId`, `status`, `summary`, `stuck`, `findings` and `problems` (crashes and ANRs logged by Android). The `X-Run-Id` header holds the same id. `400` for an invalid request and `409` while another run is in progress.
 
 Each finding has a title, a severity, the steps to reproduce it, a screenshot, and its **evidence**, which the tools read and the model cannot set:
 
@@ -319,7 +319,7 @@ Each entry has `runId`, `startedAt`, `mode` (`scenario`, `explore` or `replay`),
 
 ### `POST /runs/{runId}/replay`
 
-Repeats what a run did, with no model: no tokens, and usually faster. **Synchronous**, and answers with the manifest of the new run, whose `mode` is `replay`. `POST /stop-test` stops it.
+Repeats what a run did, with no model: no tokens, and usually faster. **Synchronous**, and answers with the manifest of the new run, whose `mode` is `replay` and whose id is also in the `X-Run-Id` header. `POST /stop-test` stops it.
 
 ```bash
 curl -X POST http://localhost:8080/runs/20260101-100000-000/replay -d '{ "values": ["hunter2"] }'

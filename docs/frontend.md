@@ -75,7 +75,7 @@ Edits save 600 ms after the last change, and at once when the user opens another
 
 [web/src/run/RunContext.tsx](../web/src/run/RunContext.tsx) owns the run, so it survives navigation. `start()` posts `{ goal, packageName, steps, persona, deviceSerial }` to `/api/run-test` with a 3-minute timeout. `packageName` comes from `localStorage` (set in Settings) and is **required**; without it the board links to Settings instead of calling the backend.
 
-The response is the agent's closing summary. [verdicts.ts](../web/src/run/verdicts.ts) reads its `Step N: PASS|FAIL — reason` lines, and each verdict appears on its step. If a step has no verdict, the run is reported as finished without one and the raw summary is shown. Editing or moving a step retires its verdict.
+The response is the agent's closing summary. [verdicts.ts](../web/src/run/verdicts.ts) reads its `Step N: PASS|FAIL — reason` lines, and each verdict appears on its step. If a step has no verdict, the run is reported as finished without one and the raw summary is shown. Editing or moving a step retires its verdict. The link to the report uses the run id from the `X-Run-Id` header, or from the body of `/api/explore`.
 
 ### Stopping a test
 

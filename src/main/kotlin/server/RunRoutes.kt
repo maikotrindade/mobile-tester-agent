@@ -2,12 +2,14 @@ package server
 
 import agent.AgentBusyException
 import agent.MobileTestAgent
+import agent.RunResult
 import agent.exploration.Findings
+import agent.model.RunOptions
+import agent.replay.ReplayAction
 import agent.replay.ReplayException
 import agent.replay.ReplayPlan
 import agent.reporting.MaestroFlow
 import agent.reporting.ReportManifest
-import agent.reporting.ReportRecorder
 import agent.reporting.RunStore
 import agent.reporting.RunSummary
 import agent.reporting.compareRuns
@@ -26,8 +28,14 @@ import server.model.toRunOptions
 import server.model.validate
 import java.io.File
 
+/** Tells the caller which run answered, to find its report in `/runs/{id}`. */
+const val RUN_ID_HEADER = "X-Run-Id"
+
 /** History of past runs. [store] is resolved per request because it needs HOME_PATH. */
-fun Route.runRoutes(store: () -> RunStore) {
+fun Route.runRoutes(
+    replay: suspend (ReportManifest, List<ReplayAction>, RunOptions) -> RunResult = MobileTestAgent::replay,
+    store: () -> RunStore
+) {
     get("/runs") {
         call.selectRuns(store())?.let { call.respond(it) }
     }
@@ -83,9 +91,10 @@ fun Route.runRoutes(store: () -> RunStore) {
                 return@post call.respondText(errors.joinToString("\n"), status = HttpStatusCode.BadRequest)
             }
             val actions = ReplayPlan.of(recorded, request.values)
-            val result = MobileTestAgent.replay(recorded, actions, request.toRunOptions())
-            println(result)
-            call.respondManifest(ReportRecorder.latestDir, "No report available")
+            val result = replay(recorded, actions, request.toRunOptions())
+            println(result.message)
+            call.response.header(RUN_ID_HEADER, result.runId)
+            call.respondManifest(store().dir(result.runId), "No report available")
         } catch (e: ReplayException) {
             call.respondText(e.message.orEmpty(), status = HttpStatusCode.BadRequest)
         } catch (e: SerializationException) {
