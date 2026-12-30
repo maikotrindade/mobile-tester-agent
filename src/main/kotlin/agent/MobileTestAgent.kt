@@ -102,7 +102,7 @@ object MobileTestAgent {
     private suspend fun exclusive(block: suspend () -> String): RunResult {
         if (!runLock.tryLock()) throw AgentBusyException()
         try {
-            val message = block()
+            val message = ReportRecorder.redact(block())
             // Read before the lock is released: the next run replaces it.
             return RunResult(ReportRecorder.runId, message)
         } finally {
@@ -207,7 +207,7 @@ object MobileTestAgent {
 
         prepare(goal, appPackage, steps, persona, options, if (exploring) "explore" else "scenario")?.let { problem ->
             executor.close()
-            return@supervisorScope ReportRecorder.redact("Agent failed: $problem")
+            return@supervisorScope "Agent failed: $problem"
         }
         val deviceSetup = persona?.let { personaDevice.apply(it, appPackage) }
 
@@ -348,7 +348,7 @@ object MobileTestAgent {
             }
         }
         try {
-            ReportRecorder.redact(resultDeferred.await())
+            resultDeferred.await()
         } finally {
             LoopGuard.finish()
             currentJob = null
