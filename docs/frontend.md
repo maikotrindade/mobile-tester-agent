@@ -104,6 +104,7 @@ The Reports page also shows what the backend adds to the manifest: crashes and f
 | Setting | Default | Sent to backend? |
 |---|---|---|
 | `executorInfoId` | — (must select) | ✅ |
+| `verdictExecutorInfoId` | empty (no check) | ✅ |
 | `llmTemperature` | `0.2` (0 to 1) | ✅ |
 | `maxOutputTokens` | empty (model default) | ✅ |
 | `maxAgentIterations` | `50` | ✅ |

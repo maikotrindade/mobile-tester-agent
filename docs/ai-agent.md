@@ -143,6 +143,18 @@ Step 2: FAIL — <one-line reason>
 
 ---
 
+### Verdict check
+
+The agent grades its own work. With `verdictExecutorInfoId` in [`POST /config`](api.md#post-config), a second model looks at a run in which every step passed. It did not take part, so it does not share the agent's assumptions. Use another model than the agent's.
+
+It gets the steps with the agent's claims, the recorded tool calls with what the device answered, and the final screen read by code. Secrets are masked. For each step it answers `PROVEN` or `UNPROVEN`:
+
+- An unproven step becomes `DISPUTED` in the report and in the response, with the reasons of both models. The run is `INCONCLUSIVE`, not `FAILED`: two models disagree, so a person has to look.
+- A step the answer leaves out, and every step when the check itself fails, is disputed too. A missing check is not a pass.
+- A run that already failed or has a step without a verdict is not checked, because its outcome cannot be a pass.
+
+This costs one more request per passed run. See [VerdictCheck.kt](../src/main/kotlin/agent/reporting/VerdictCheck.kt).
+
 ## 4. LLM models
 
 [ModelCatalog.kt](../src/main/kotlin/agent/executor/ModelCatalog.kt) builds the model list from Koog's own definitions and keeps the ones that can call tools. A Koog upgrade therefore brings its new models along. An `executorInfoId` has the form `provider:model` and is matched **case-sensitively**.
@@ -185,6 +197,7 @@ Add an entry to `ModelProvider` and its client to `AgentModel.createClient()`. T
 ```kotlin
 data class MobileTesterConfig(
     var model: AgentModel = ModelCatalog.default,
+    var verdictModel: AgentModel? = null,
     var llmTemperature: Double = 0.0,
     var maxAgentIterations: Int = 80,
     var maxOutputTokens: Int? = null,
@@ -206,6 +219,7 @@ data class MobileTesterConfig(
 | Field | Effect |
 |---|---|
 | `model` | Provider and model used on the next `runAgent` call |
+| `verdictModel` | Model that checks the steps the agent passed. `null` for no check |
 | `llmTemperature` | Passed to `LLMParams(temperature = …)` if the model accepts it. `0.0` = deterministic, higher = more random |
 | `maxAgentIterations` | Upper bound on reasoning iterations before Koog aborts |
 | `maxOutputTokens` | Limit for each reply; `null` for the default |
