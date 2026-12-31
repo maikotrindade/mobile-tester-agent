@@ -194,6 +194,7 @@ fun Application.configureRouting() {
                 val configApi = call.receive<MobileTesterConfigAPI>()
                 val config = configApi.toMobileConfig()
                 ApiKeys.require(config.model.provider)
+                config.verdictModel?.let { ApiKeys.require(it.provider) }
                 MobileTestAgent.updateConfiguration(config)
                 println("Configuration updated: $configApi")
                 call.respond(HttpStatusCode.OK, "Configuration updated successfully")

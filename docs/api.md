@@ -294,14 +294,15 @@ Returns the manifest of the latest run as JSON, or `404` when there is none. It 
 | `outcome` | `PASSED` | The agent finished and reported every step as passed |
 | | `FAILED` | At least one step or assertion failed |
 | | `HEALED` | A replay that passed only because the agent took over, see [`heal`](#post-runsrunidreplay) |
-| | `INCONCLUSIVE` | A step has no verdict, or the agent did not finish |
+| | `INCONCLUSIVE` | A step has no verdict or is disputed, or the agent did not finish |
 | | `null` | The run is still in progress |
-| `steps` | list | `step`, `text`, `verdict` (`PASS`, `FAIL`, `MISSING`) and `reason` for each step |
+| `steps` | list | `step`, `text`, `verdict` (`PASS`, `FAIL`, `MISSING`, or `DISPUTED` by the [verdict check](ai-agent.md#verdict-check)) and `reason` for each step |
 | `assertions` | list | `id`, `type`, `passed`, `detail` and `weight` for each [assertion](assertions.md) |
 | `score` | 0 to 1, or `null` | Weighted share of the assertions that passed |
 | `finalOutput` | string or `null` | The agent's closing summary |
 | `error` | string or `null` | Why the agent failed |
 | `model` | string or `null` | Model that answered the last LLM call |
+| `verdictModel` | string or `null` | Model that checked the verdicts, when that is on |
 | `durationMs` | number or `null` | Wall-clock time of the run |
 | `usage` | object | `llmCalls`, `inputTokens`, `outputTokens`, `totalTokens`, as reported by the provider |
 | `toolCalls` | object | Number of calls per tool, counted even when logs are off |
@@ -406,6 +407,7 @@ Each call replaces the **whole** configuration: a field left out goes back to it
 | Field | Type | Default | Description |
 |---|---|---|---|
 | `executorInfoId` | string | `"Gemini3Pro"` | `provider:model`, case-sensitive, such as `anthropic:claude-opus-5-6`. See [`GET /models`](#get-models) |
+| `verdictExecutorInfoId` | string or null | `null` | A second model that checks the steps the agent passed, as `provider:model`. See [Verdict check](ai-agent.md#verdict-check) |
 | `llmTemperature` | double | `0.0` | From 0 to 2. Not sent to models that reject it |
 | `maxOutputTokens` | int or null | `null` | At least 256. `null` uses the default: 16000 for Anthropic, the client's own default elsewhere |
 | `maxAgentIterations` | int | `50` | From 1 to 200. Hard cap on agent steps before it gives up |

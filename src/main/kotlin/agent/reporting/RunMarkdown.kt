@@ -11,6 +11,7 @@ fun ReportManifest.toMarkdown(): String = buildString {
     appendLine("- **Started:** $startedAt")
     durationMs?.let { appendLine("- **Duration:** ${it / 1000} s") }
     model?.let { appendLine("- **Model:** ${plain(it)}") }
+    verdictModel?.let { appendLine("- **Verdicts checked by:** ${plain(it)}") }
     appendLine("- **Cost:** ${usage.llmCalls} LLM calls, ${usage.totalTokens} tokens, ${toolCalls.values.sum()} tool calls")
     score?.let { appendLine("- **Score:** ${(it * 100).toInt()}%") }
     healedFrom?.let { appendLine("- **Healed:** the agent took over from step $it") }

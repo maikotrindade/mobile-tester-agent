@@ -17,8 +17,8 @@ export interface ReportEvent {
 export interface StepResult {
   step: number;
   text: string;
-  /** `MISSING` when the agent said nothing about the step. */
-  verdict: 'PASS' | 'FAIL' | 'MISSING';
+  /** `MISSING` when the agent said nothing about the step, `DISPUTED` when a second model found no proof for its PASS. */
+  verdict: 'PASS' | 'FAIL' | 'MISSING' | 'DISPUTED';
   reason: string;
 }
 
@@ -69,6 +69,8 @@ export interface ReportManifest {
   assertions: AssertionResult[];
   error?: string | null;
   model?: string | null;
+  /** Model that checked the verdicts of the agent. */
+  verdictModel?: string | null;
   usage: { totalTokens: number };
   toolCalls: Record<string, number>;
   videoChunks: string[];

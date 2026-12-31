@@ -3,7 +3,10 @@ package agent.reporting
 import agent.assertion.AssertionResult
 import kotlinx.serialization.Serializable
 
-/** What the agent concluded about one step. MISSING means its summary never mentioned the step. */
+/**
+ * What was concluded about one step. MISSING means the agent's summary never mentioned the step,
+ * DISPUTED that the agent passed it and [VerdictCheck] found no proof.
+ */
 @Serializable
 data class StepVerdict(
     val step: Int, // 1-based
@@ -13,7 +16,7 @@ data class StepVerdict(
 )
 
 @Serializable
-enum class Verdict { PASS, FAIL, MISSING }
+enum class Verdict { PASS, FAIL, MISSING, DISPUTED }
 
 object StepVerdicts {
     // Tolerates markdown emphasis, list markers and past tense: "- **Step 1:** PASSED - reason".
@@ -40,6 +43,16 @@ object StepVerdicts {
             )
         }
     }
+
+    /** @param disputes why a step is not proven, by its number */
+    fun dispute(steps: List<StepVerdict>, disputes: Map<Int, String>): List<StepVerdict> = steps.map {
+        val why = disputes[it.step]
+        if (it.verdict != Verdict.PASS || why == null) it
+        else it.copy(verdict = Verdict.DISPUTED, reason = "$why (the agent said: ${it.reason.ifBlank { "passed" }})")
+    }
+
+    /** The steps in the format of the agent's summary. Callers that look for PASS do not find it on a disputed step. */
+    fun summary(steps: List<StepVerdict>) = steps.joinToString("\n") { "Step ${it.step}: ${it.verdict} — ${it.reason}" }
 
     private fun MatchResult.isFail() = groupValues[2].equals("fail", ignoreCase = true)
 }

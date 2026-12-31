@@ -20,7 +20,10 @@ import agent.replay.Replayer
 import agent.replay.ToolCaller
 import agent.reporting.ReportManifest
 import agent.reporting.ReportRecorder
+import agent.reporting.StepVerdicts
 import agent.reporting.ToolCall
+import agent.reporting.Verdict
+import agent.reporting.VerdictCheck
 import agent.strategy.TestingStrategy
 import agent.tool.mobile.health.AppHealthTools
 import agent.tool.mobile.health.CrashMonitor
@@ -288,10 +291,11 @@ object MobileTestAgent {
             }
 
             onAgentCompleted { eventContext ->
+                val checked = if (exploring) null else checkVerdicts(goal, eventContext.result?.toString().orEmpty(), config, credentials)
                 ReportRecorder.endRun("completed", finalOutput = eventContext.result?.toString())
                 resultDeferred.complete(
                     if (eventContext.result != null) {
-                        "onAgentFinished: ${eventContext.result.toString()}"
+                        "onAgentFinished: ${checked ?: eventContext.result.toString()}"
                     } else {
                         "Something went wrong."
                     }
@@ -360,6 +364,17 @@ object MobileTestAgent {
             currentJob = null
             executor.close()
         }
+    }
+
+    /** Has a second model look at a run that passed. Returns the corrected summary when it disputes a step, or null. */
+    private suspend fun checkVerdicts(goal: String, summary: String, config: MobileTesterConfig, credentials: Credentials): String? {
+        val model = config.verdictModel ?: return null
+        val (steps, calls) = ReportRecorder.claims(summary)
+        // A step that failed or has no verdict already decides the outcome.
+        if (steps.isEmpty() || steps.any { it.verdict != Verdict.PASS }) return null
+        val disputes = VerdictCheck.disputes(model, config, goal, steps, calls, credentials)
+        ReportRecorder.recordVerdictCheck(model.llm.id, disputes)
+        return if (disputes.isEmpty()) null else StepVerdicts.summary(StepVerdicts.dispute(steps, disputes))
     }
 
     private fun llmParams(config: MobileTesterConfig) = LLMParams(
