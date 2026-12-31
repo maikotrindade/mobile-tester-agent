@@ -6,6 +6,7 @@ set -e
 cd "$(dirname "$0")"
 
 cleanup() {
+  trap - EXIT INT TERM # kill 0 also signals this script, which would run cleanup again without end
   echo ""
   echo "Stopping services..."
   kill 0 2>/dev/null || true
