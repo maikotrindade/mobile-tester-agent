@@ -12,5 +12,7 @@ data class RunOptions(
     val timeoutSeconds: Int? = null,
     val setup: AppSetup = AppSetup(),
     /** Device to run on. Null prefers an emulator, then the first one that is online. */
-    val deviceSerial: String? = null
+    val deviceSerial: String? = null,
+    /** Only for a replay: the agent takes over from the first action that no longer works. */
+    val heal: Boolean = false
 )
