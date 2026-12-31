@@ -115,6 +115,10 @@ Printable ASCII is typed as key presses. `adb shell input text` cannot type anyt
 
 The text is quoted for the device shell, so `& ; $ ' "` and similar are typed as they are. See `TextInput.kt`.
 
+#### `typeSecret(fieldSelector: String, name: String, selectorType: String = "any"): String`
+
+Only there when the run has [`credentials`](api.md#credentials). Works like `inputText`, but takes the name of a credential, so the model never sees the value. `TestingStrategy` replaces the values in every tool result before it goes to the model.
+
 #### `goBack(): String`
 `adb shell input keyevent 4` (KEYCODE_BACK). Returns `OK: pressed back` or `ERROR: ...`.
 

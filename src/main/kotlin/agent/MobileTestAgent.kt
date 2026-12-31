@@ -3,6 +3,7 @@
 package agent
 
 import agent.exploration.ExplorationTools
+import agent.model.Credentials
 import agent.model.MobileTesterConfig
 import agent.model.RunOptions
 import agent.persona.DeviceSetup
@@ -29,6 +30,7 @@ import agent.tool.mobile.test.DeviceTools
 import agent.tool.mobile.test.DialogTools
 import agent.tool.mobile.test.GestureTools
 import agent.tool.mobile.test.MobileTestTools
+import agent.tool.mobile.test.SecretTools
 import agent.tool.mobile.test.StateTools
 import agent.tool.mobile.test.WaitTools
 import agent.tool.mobile.test.utils.AdbUtils
@@ -129,13 +131,14 @@ object MobileTestAgent {
         supervisorScope {
             val job = async(Dispatchers.IO) {
                 persona?.let { personaDevice.apply(it, recorded.packageName) }
-                val toolSets = toolSets()
+                val credentials = Credentials(options.credentials)
+                val toolSets = toolSets(credentials)
                 val caller = ToolCaller(toolSets)
                 val replayer = Replayer(call = caller::call)
                 val limit = options.timeoutSeconds?.seconds ?: Duration.INFINITE
                 val summary = withTimeoutOrNull(limit) {
                     repeatActions(actions, replayer) { failed, reason ->
-                        if (options.heal) heal(healingBrief(recorded.scenario, actions, failed, reason), toolSets, failed + 1) else null
+                        if (options.heal) heal(healingBrief(recorded.scenario, actions, failed, reason), toolSets, credentials, failed + 1) else null
                     }
                 }
                 if (summary == null) ReportRecorder.endRun("failed", error = "Timed out after ${options.timeoutSeconds} s")
@@ -159,14 +162,16 @@ object MobileTestAgent {
     }
 
     /** Goes on with a replay from [step], on the screen where it stopped. Returns the agent's summary of the rest. */
-    private suspend fun heal(brief: String, toolSets: List<ToolSet>, step: Int): String {
+    private suspend fun heal(brief: String, toolSets: List<ToolSet>, credentials: Credentials, step: Int): String {
         ReportRecorder.recordHealing(step)
         val config = config
         val executor = config.model.createExecutor(config.llmMaxAttempts)
         LoopGuard.start()
         try {
             val tools = ToolRegistry { toolSets.forEach { tools(it) } }
-            return createAgent(config, executor, SCENARIO_PROMPT + HEALING_RULES, tools, config.maxAgentIterations).run(brief)
+            val agent = createAgent(config, executor, SCENARIO_PROMPT + HEALING_RULES, tools, credentials, config.maxAgentIterations)
+            // The brief quotes the screen.
+            return agent.run(credentials.hide(brief))
         } finally {
             LoopGuard.finish()
             executor.close()
@@ -206,8 +211,9 @@ object MobileTestAgent {
         }
     }
 
-    private fun toolSets(): List<ToolSet> =
-        listOf(MobileTestTools(), WaitTools(), GestureTools(), DialogTools(), StateTools(), DeviceTools(), AppHealthTools())
+    private fun toolSets(credentials: Credentials): List<ToolSet> =
+        listOf(MobileTestTools(), WaitTools(), GestureTools(), DialogTools(), StateTools(), DeviceTools(), AppHealthTools()) +
+                if (credentials.names.isEmpty()) emptyList() else listOf(SecretTools(credentials))
 
     /** Opens the report and gets the device ready. Returns what is wrong, with the report closed, or null to go on. */
     private fun prepare(
@@ -248,6 +254,7 @@ object MobileTestAgent {
         val model = config.model
         val executor = model.createExecutor(config.llmMaxAttempts)
         val resultDeferred = CompletableDeferred<String>()
+        val credentials = Credentials(options.credentials)
 
         prepare(goal, appPackage, steps, persona, options, if (exploring) "explore" else "scenario")?.let { problem ->
             executor.close()
@@ -256,12 +263,12 @@ object MobileTestAgent {
         val deviceSetup = persona?.let { personaDevice.apply(it, appPackage) }
 
         val toolRegistry = ToolRegistry {
-            toolSets().forEach { tools(it) }
+            toolSets(credentials).forEach { tools(it) }
             if (exploring) tools(ExplorationTools())
         }
 
         val agent = createAgent(
-            config, executor, if (exploring) EXPLORATION_PROMPT else SCENARIO_PROMPT, toolRegistry,
+            config, executor, if (exploring) EXPLORATION_PROMPT else SCENARIO_PROMPT, toolRegistry, credentials,
             // Looking, acting and checking each cost a request and a tool call, plus room for the findings.
             maxIterations = maxOf(config.maxAgentIterations, (maxActions ?: 0) * 8)
         ) {
@@ -292,6 +299,7 @@ object MobileTestAgent {
         val testScenario = buildString {
             appendLine("Goal: $goal")
             appendLine("App package (use this exact value for startTestingScenario): $appPackage")
+            if (credentials.names.isNotEmpty()) appendLine("Credentials, to type with typeSecret by name: ${credentials.names.joinToString()}")
             if (persona != null && deviceSetup != null) append(personaBrief(persona, deviceSetup))
             if (exploring) {
                 appendLine("Action budget: $maxActions actions (taps, swipes, typing, back). Looking at the screen is free.")
@@ -357,6 +365,7 @@ object MobileTestAgent {
         executor: PromptExecutor,
         systemPrompt: String,
         tools: ToolRegistry,
+        credentials: Credentials,
         maxIterations: Int,
         onEvents: EventHandlerConfig.() -> Unit = {}
     ): AIAgent<String, String> {
@@ -369,7 +378,8 @@ object MobileTestAgent {
             promptExecutor = executor,
             strategy = TestingStrategy.create(
                 compressAbove = config.compressionThreshold.takeIf { config.compressHistory && model.supportsCompression },
-                parallelTools = config.parallelToolCalls
+                parallelTools = config.parallelToolCalls,
+                hide = credentials::hide
             ),
             agentConfig = AIAgentConfig(
                 prompt = prompt("mobileTester", params) { system(systemPrompt) },

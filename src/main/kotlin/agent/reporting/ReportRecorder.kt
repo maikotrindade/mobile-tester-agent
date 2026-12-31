@@ -123,7 +123,7 @@ object ReportRecorder {
         if (config.recordingEnabled) videoDir.mkdirs()
 
         trace = RunTrace()
-        redactor = Redactor(options.secrets)
+        redactor = Redactor(options.masked)
         assertions = options.assertions
         eventCounter = 0
         screenshotCounter = 0

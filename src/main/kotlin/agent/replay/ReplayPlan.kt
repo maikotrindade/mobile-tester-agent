@@ -75,6 +75,7 @@ object ReplayPlan {
             }
         }
         "inputText" -> ReplayAction(tool, args.named(tool, "fieldSelector", MaestroFlow.TYPED_INTO, result))
+        "typeSecret" -> ReplayAction(tool, args.named(tool, "fieldSelector", MaestroFlow.TYPED_INTO, result))
         "longPress", "doubleTap" -> ReplayAction(tool, args.named(tool, "text", MaestroFlow.PRESSED, result))
         "verifyElementState" -> ReplayAction(tool, args.named(tool, "text", STATE_OF, result))
         "drag" -> ReplayAction(tool, args.named(tool, "from", DRAGGED, result).named(tool, "to", DRAGGED, result, group = 2))
