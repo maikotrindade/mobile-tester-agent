@@ -13,7 +13,7 @@
 
 AI-powered UI test automation for **Android, iOS, and React Native** — author scenarios in natural language, let a [Koog](https://docs.koog.ai)-powered LLM agent drive a real device or emulator.
 
-![ai-agentic-mobile-tester (1)](https://github.com/user-attachments/assets/2042cf29-4207-4959-a6c1-e5d0c7d7e373)
+![The dashboard runs a four-step chat scenario while the agent drives the sample app on an Android emulator, then shows the passed report](docs/assets/dashboard-demo.gif)
 
 ---
 
