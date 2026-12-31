@@ -109,7 +109,9 @@ Fallback when selectors can't find an element. Sends `adb shell input tap`.
 #### `inputText(fieldSelector: String, text: String, selectorType: String = "any"): String`
 Taps the field (same selector logic as `tap`), deletes what it holds, types `text`, reads the field back, and hides the keyboard. Returns:
 * `OK: typed '<text>' into '<selector>'`, with `, but the field shows '<other>'` when the app changed it (a phone mask, a length limit)
-* `ERROR: ...` when the tap put no text field in focus, the field stayed empty, or the text has a character `adb shell input text` cannot type (anything but printable ASCII). In that last case nothing is typed
+* `ERROR: ...` when the tap put no text field in focus, the field stayed empty, or the field refused text with accents, emoji or line breaks. In that last case nothing is typed
+
+Printable ASCII is typed as key presses. `adb shell input text` cannot type anything else, so text with accents, emoji or line breaks is set as a whole by the [screen reader](#screenreader--fast-screen-reads) on the device. The app sees the change, but no key presses. The clipboard is not used.
 
 The text is quoted for the device shell, so `& ; $ ' "` and similar are typed as they are. See `TextInput.kt`.
 
