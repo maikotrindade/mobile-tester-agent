@@ -34,7 +34,8 @@ class AppMapTest {
     fun `a switch, a failed tap and typing do not change the screen`() {
         val routes = AppMap.of(listOf(run(start,
             "tap" to "TAPPED: (1,2) on 'Wi-Fi'\nChanged on screen:\n~ @e3 [switch] \"Wi-Fi\" checked (1,2)",
-            "tap" to "NOT_FOUND: no element", "inputText" to "OK: typed${screen("a", "b", "c")}", tap("Apps", "One", "Two", "Three"))))
+            "tap" to "NOT_FOUND: no element", "inputText" to "OK: typed${screen("a", "b", "c")}",
+            "typeSecret" to "OK: typed${screen("a", "b", "c")}", tap("Apps", "One", "Two", "Three"))))
         assertEquals(listOf(listOf("Apps")), routes.map { it.taps })
     }
 

@@ -22,7 +22,7 @@ object AppMap {
     private val UP = setOf("back", "navigate up", "close")
 
     /** Actions after which the app is still on the same screen. */
-    private val STAYS = setOf("inputText", "swipeUp", "swipeDown", "scrollUntilVisible", "scrollVertically", "scrollHorizontally", "hideKeyboard")
+    private val STAYS = setOf("inputText", "typeSecret", "swipeUp", "swipeDown", "scrollUntilVisible", "scrollVertically", "scrollHorizontally", "hideKeyboard")
 
     /** @param runs newest first: where they disagree, the newest is right. */
     fun of(runs: List<ReportManifest>): List<Route> {
