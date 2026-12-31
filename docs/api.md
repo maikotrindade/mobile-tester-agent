@@ -351,6 +351,8 @@ The body is optional:
 - The checks the agent made are made again. The replay stops at the first action that no longer works, or when the app crashes, and its `outcome` is `FAILED`.
 - A system dialog that does not come back is skipped.
 
+A run that used `askScreen` cannot be replayed, because its answers came from a model.
+
 With `heal`, the agent takes over on the screen where the replay stopped. It gets the recorded actions that are left as its steps:
 
 - An action may be done in another way. A check must still hold as recorded.

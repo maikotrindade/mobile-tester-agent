@@ -106,6 +106,18 @@ Preferred tap. `text` is a ref (`@e5`) or a selector. Matches inside the same bu
 #### `tapByCoordinates(x: Int, y: Int): String`
 Fallback when selectors can't find an element. Sends `adb shell input tap`.
 
+#### `askScreen(question: String): String`
+
+Answers a question about a picture of the screen, for what the UI tree does not hold: charts, images, icons without a label, colors, games. Returns `OK: <answer>`, `NOT_FOUND: ...` when the picture does not show it, or `ERROR: ...`. Positions in the answer are percentages of the screen.
+
+- Only there when the model of the run accepts images. The default DeepSeek model does not.
+- Not there in a run with [`credentials`](api.md#credentials): a picture cannot be masked, so the model could read a value in it.
+- Each question is a model request of its own, with the screenshot scaled down to 1568 pixels. It counts in the usage of the run. The picture does not stay in the history.
+- The screenshot goes to the LLM provider unmasked, so `secrets` that are on screen are in it.
+- A run that used it cannot be [replayed](api.md#post-runsrunidreplay), because a replay has no model to ask.
+
+See `VisionTools.kt`.
+
 #### `inputText(fieldSelector: String, text: String, selectorType: String = "any"): String`
 Taps the field (same selector logic as `tap`), deletes what it holds, types `text`, reads the field back, and hides the keyboard. Returns:
 * `OK: typed '<text>' into '<selector>'`, with `, but the field shows '<other>'` when the app changed it (a phone mask, a length limit)

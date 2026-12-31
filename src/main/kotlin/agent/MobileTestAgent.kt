@@ -32,6 +32,7 @@ import agent.tool.mobile.test.GestureTools
 import agent.tool.mobile.test.MobileTestTools
 import agent.tool.mobile.test.SecretTools
 import agent.tool.mobile.test.StateTools
+import agent.tool.mobile.test.VisionTools
 import agent.tool.mobile.test.WaitTools
 import agent.tool.mobile.test.utils.AdbUtils
 import agent.tool.mobile.test.utils.ScreenReader
@@ -265,6 +266,8 @@ object MobileTestAgent {
         val toolRegistry = ToolRegistry {
             toolSets(credentials).forEach { tools(it) }
             if (exploring) tools(ExplorationTools())
+            // A picture cannot be masked, so it would show the model a credential that is on screen.
+            if (model.supportsVision && credentials.names.isEmpty()) tools(VisionTools(model, executor, llmParams(config)))
         }
 
         val agent = createAgent(
@@ -359,6 +362,11 @@ object MobileTestAgent {
         }
     }
 
+    private fun llmParams(config: MobileTesterConfig) = LLMParams(
+        temperature = config.llmTemperature.takeIf { config.model.supportsTemperature },
+        maxTokens = config.maxOutputTokens ?: config.model.defaultMaxOutputTokens
+    )
+
     /** An agent whose tool and model calls go to the report. [onEvents] adds what is particular to one kind of run. */
     private fun createAgent(
         config: MobileTesterConfig,
@@ -370,10 +378,6 @@ object MobileTestAgent {
         onEvents: EventHandlerConfig.() -> Unit = {}
     ): AIAgent<String, String> {
         val model = config.model
-        val params = LLMParams(
-            temperature = config.llmTemperature.takeIf { model.supportsTemperature },
-            maxTokens = config.maxOutputTokens ?: model.defaultMaxOutputTokens
-        )
         return AIAgent(
             promptExecutor = executor,
             strategy = TestingStrategy.create(
@@ -382,7 +386,7 @@ object MobileTestAgent {
                 hide = credentials::hide
             ),
             agentConfig = AIAgentConfig(
-                prompt = prompt("mobileTester", params) { system(systemPrompt) },
+                prompt = prompt("mobileTester", llmParams(config)) { system(systemPrompt) },
                 model = model.llm,
                 maxAgentIterations = maxIterations
             ),
