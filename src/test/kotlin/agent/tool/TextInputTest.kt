@@ -37,7 +37,8 @@ class TextInputTest {
     }
 
     @Test
-    fun `text the device cannot type is refused`() {
-        assertTrue(TextInput.type("Name", "café", "any").startsWith("ERROR: cannot type 'é'"))
+    fun `compares with the real text, because a screen dump may change characters`() {
+        assertEquals("OK: typed 'Zoë 🎉' into 'Name'", TextInput.describe("Name", "Zoë 🎉", field("Zoë ."), shown = "Zoë 🎉"))
+        assertEquals("OK: typed 'a\nb' into 'Name', but the field shows 'a b'", TextInput.describe("Name", "a\nb", field("a b"), shown = "a b"))
     }
 }

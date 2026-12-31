@@ -1,6 +1,7 @@
 import android.app.UiAutomation;
 import android.graphics.Point;
 import android.hardware.display.DisplayManagerGlobal;
+import android.os.Bundle;
 import android.view.Display;
 import android.view.accessibility.AccessibilityNodeInfo;
 import com.android.uiautomator.core.AccessibilityNodeInfoDumper;
@@ -12,11 +13,14 @@ import java.io.InputStreamReader;
 import java.io.PrintStream;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
+import java.util.Base64;
 import java.util.concurrent.TimeoutException;
 
 /**
  * Does what `uiautomator dump` does, with the same system classes, but stays connected between reads.
- * Each line on stdin asks for one read. The answer is "OK <bytes>" and the XML, or "ERROR <reason>".
+ * An empty line on stdin asks for one read, and the answer is the XML. "TYPE <base64>" replaces the text of the
+ * focused field, and the answer is what the field holds after that, exactly.
+ * Every answer is "OK <bytes>" and the bytes, or "ERROR <reason>".
  * Ends when stdin closes, so it cannot outlive the backend.
  */
 public final class ScreenReaderMain {
@@ -24,6 +28,7 @@ public final class ScreenReaderMain {
     private static final long QUIET_MS = 500;
     /** An animation that never stops must not block the read. */
     private static final long MAX_WAIT_MS = 5000;
+    private static final String TYPE = "TYPE ";
 
     public static void main(String[] args) throws Exception {
         PrintStream out = System.out;
@@ -34,10 +39,13 @@ public final class ScreenReaderMain {
         try {
             answer(out, "READY", new byte[0]);
             BufferedReader in = new BufferedReader(new InputStreamReader(System.in, StandardCharsets.UTF_8));
-            while (in.readLine() != null) {
+            String line;
+            while ((line = in.readLine()) != null) {
                 try {
-                    byte[] xml = read(wrapper, file);
-                    answer(out, "OK " + xml.length, xml);
+                    byte[] body = line.startsWith(TYPE)
+                            ? type(wrapper, new String(Base64.getDecoder().decode(line.substring(TYPE.length())), StandardCharsets.UTF_8))
+                            : read(wrapper, file);
+                    answer(out, "OK " + body.length, body);
                 } catch (Exception e) {
                     answer(out, "ERROR " + String.valueOf(e).replace('\n', ' '), new byte[0]);
                 }
@@ -68,6 +76,18 @@ public final class ScreenReaderMain {
         byte[] xml = Files.readAllBytes(file.toPath());
         if (xml.length == 0) throw new IOException("empty dump");
         return xml;
+    }
+
+    private static byte[] type(UiAutomationShellWrapper wrapper, String text) throws IOException {
+        // Empties the node cache, like in read().
+        wrapper.setCompressedLayoutHierarchy(false);
+        AccessibilityNodeInfo field = wrapper.getUiAutomation().findFocus(AccessibilityNodeInfo.FOCUS_INPUT);
+        if (field == null) throw new IOException("no field is in focus");
+        Bundle args = new Bundle();
+        args.putCharSequence(AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE, text);
+        if (!field.performAction(AccessibilityNodeInfo.ACTION_SET_TEXT, args)) throw new IOException("the field refused the text");
+        field.refresh();
+        return String.valueOf(field.getText()).getBytes(StandardCharsets.UTF_8);
     }
 
     private static void answer(PrintStream out, String header, byte[] body) {

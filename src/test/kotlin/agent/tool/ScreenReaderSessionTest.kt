@@ -1,10 +1,13 @@
 package agent.tool
 
+import agent.tool.mobile.test.utils.RefusedException
 import agent.tool.mobile.test.utils.ScreenReader
 import agent.tool.mobile.test.utils.ScreenReaderSession
 import java.io.ByteArrayOutputStream
+import java.io.IOException
 import java.io.PipedInputStream
 import java.io.PipedOutputStream
+import java.util.concurrent.ExecutionException
 import java.util.concurrent.TimeoutException
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -35,6 +38,15 @@ class ScreenReaderSessionTest {
     }
 
     @Test
+    fun `sends any text on one line, and a refusal is not a broken connection`() {
+        val output = ByteArrayOutputStream()
+        val session = session("OK 5\nÉ\n1\nERROR the field refused the text\n", output)
+        assertEquals("É\n1\n", session.type("É\n1\n"))
+        assertEquals("TYPE w4kKMQo=\n", output.toString())
+        assertEquals("the field refused the text", (assertFailsWith<ExecutionException> { session.type("x") }.cause as RefusedException).message)
+    }
+
+    @Test
     fun `a silent device does not block the run`() {
         val silent = PipedInputStream(PipedOutputStream())
         assertFailsWith<TimeoutException> { ScreenReaderSession(silent, ByteArrayOutputStream(), timeoutMs = 50).read() }
@@ -44,6 +56,7 @@ class ScreenReaderSessionTest {
     fun `nothing is started outside a run`() {
         ScreenReader.close()
         assertNull(ScreenReader.read())
+        assertFailsWith<IOException> { ScreenReader.type("é") }
     }
 
     @Test
