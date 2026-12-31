@@ -106,6 +106,15 @@ Preferred tap. `text` is a ref (`@e5`) or a selector. Matches inside the same bu
 #### `tapByCoordinates(x: Int, y: Int): String`
 Fallback when selectors can't find an element. Sends `adb shell input tap`.
 
+#### `knownPaths(): String`
+
+Lists which taps led to which screen in earlier runs of the app, such as `start > 'Display' > 'Font size': shows 'Small', 'Big'`, so the agent does not have to search menus again. Only there when an earlier run of the same package and persona taught something.
+
+- `AppMap` works the paths out from the reports of the last 10 such runs when a run starts. Nothing else is stored: deleting the runs deletes the knowledge. Runs with logs off teach nothing.
+- Only taps by name and Back are followed. After a link, a dialog, another app or a tap by position, the rest of that run is left out. A path that starts after a scroll does not say so.
+- Where runs disagree, the newest wins. A path only helps to find the way and is never evidence for a step.
+- The texts come from the app, so they reach the model as a tool result, which the prompt treats as untrusted. They are not part of the instructions.
+
 #### `inputText(fieldSelector: String, text: String, selectorType: String = "any"): String`
 Taps the field (same selector logic as `tap`), deletes what it holds, types `text`, reads the field back, and hides the keyboard. Returns:
 * `OK: typed '<text>' into '<selector>'`, with `, but the field shows '<other>'` when the app changed it (a phone mask, a length limit)
