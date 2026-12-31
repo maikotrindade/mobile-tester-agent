@@ -60,6 +60,8 @@ data class AgentModel(val provider: ModelProvider, val llm: LLModel) {
     val supportsCompression: Boolean
         get() = provider != ModelProvider.ANTHROPIC || llm in AnthropicModels.models
 
+    val supportsVision: Boolean get() = llm.supports(LLMCapability.Vision.Image)
+
     /** Koog stops Claude at 2048 output tokens, which thinking alone can use up. */
     val defaultMaxOutputTokens: Int? get() = if (provider == ModelProvider.ANTHROPIC) 16_000 else null
 

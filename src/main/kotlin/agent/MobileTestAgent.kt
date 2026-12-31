@@ -28,6 +28,7 @@ import agent.tool.mobile.test.DialogTools
 import agent.tool.mobile.test.GestureTools
 import agent.tool.mobile.test.MobileTestTools
 import agent.tool.mobile.test.StateTools
+import agent.tool.mobile.test.VisionTools
 import agent.tool.mobile.test.WaitTools
 import agent.tool.mobile.test.utils.AdbUtils
 import ai.koog.agents.core.agent.AIAgent
@@ -227,6 +228,7 @@ object MobileTestAgent {
         val toolRegistry = ToolRegistry {
             toolSets().forEach { tools(it) }
             if (exploring) tools(ExplorationTools())
+            if (model.supportsVision) tools(VisionTools(model, executor, llmParams))
         }
 
         val agent = AIAgent(

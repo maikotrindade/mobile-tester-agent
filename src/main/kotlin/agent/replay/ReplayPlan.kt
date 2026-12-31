@@ -46,6 +46,11 @@ object ReplayPlan {
             .filter { (tool, args, result) -> succeeded(result) && !(tool == "handleDialog" && args["action"] !in ANSWERS) }
         if (recorded.isEmpty()) throw ReplayException("The report has no actions: was logging disabled?")
 
+        // Leaving it out could turn a check nobody made into a pass.
+        if (recorded.any { (tool) -> tool == "askScreen" }) {
+            throw ReplayException("The run used askScreen, which needs a model, so it cannot be replayed")
+        }
+
         val masked = recorded.sumOf { (_, args) -> args.values.count { Redactor.MASK in it } }
         if (masked != values.size) {
             throw ReplayException("The report masks $masked value(s), and ${values.size} were sent. Send them in 'values', in the order they were used")
