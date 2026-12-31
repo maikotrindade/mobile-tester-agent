@@ -46,7 +46,9 @@ flowchart TD
     Start([nodeStart]) --> CallLLM[nodeLLMRequestMultiple]
     CallLLM -->|assistant message| Finish([nodeFinish])
     CallLLM -->|tool calls| ExecTools[nodeExecuteMultipleTools<br/>parallel = true]
-    ExecTools -->|tokens > 8000| Compress[nodeLLMCompressHistory]
+    ExecTools -->|tokens > 8000| Trim[nodeTrimScreens]
+    Trim -->|enough freed| SendResults
+    Trim -->|too little freed| Compress[nodeLLMCompressHistory]
     ExecTools -->|tokens ≤ 8000| SendResults[nodeLLMSendMultipleToolResults]
     Compress --> SendResults
     SendResults -->|tool calls| ExecTools
@@ -59,12 +61,17 @@ flowchart TD
 |---|---|---|
 | `nodeCallLLM` | `nodeLLMRequestMultiple()` | Ask the LLM what to do next; can return multiple tool calls |
 | `nodeExecuteToolMultiple` | `nodeExecuteMultipleTools(parallelTools = parallelToolCalls)` | Run tool calls concurrently when the LLM batches them |
+| `nodeTrimScreens` | none, see `ScreenHistory.kt` | Shorten every old read of the screen but the last |
 | `nodeCompressHistory` | `nodeLLMCompressHistory<List<ReceivedToolResult>>()` | Summarize older turns to keep within context |
 | `nodeSendToolResultMultiple` | `nodeLLMSendMultipleToolResults()` | Feed tool outputs back to the LLM |
 
 ### Why a token threshold of 8000?
 
 The default is `DEFAULT_COMPRESSION_THRESHOLD`, **8000**, and Settings can change it or turn compression off. An earlier value of 1000 triggered compression on virtually every tool call, destroying step-by-step memory, so the API accepts nothing below 2000.
+
+Above the threshold, old screens go first. They are most of a long history and describe screens that are gone. Every action, its arguments and the first part of its result stay, so the agent still knows what it did. Only when that leaves more than 75% of the threshold is the history summarized.
+
+This does not happen on every turn, because each change to the history makes the provider read it again without its prompt cache.
 
 Compression is destructive — earlier turns are summarized — so kicking it off too aggressively makes the agent forget *which step it's on*. 8000 is a pragmatic balance: high enough to preserve recent reasoning across ~10–20 tool calls, low enough to head off context-window overflow on small models.
 
@@ -165,7 +172,7 @@ Amazon Bedrock is the one Koog provider left out, because it signs in with AWS c
 * **Retired Claude models.** Koog 1.5.0 still lists Opus 4, Opus 4.1, Sonnet 4 and Sonnet 4.5. Requests to them fail, so they are hidden.
 * **Other models.** Any `provider:model` works. A model Koog does not list gets the capabilities of a recent model from the same provider (`ModelProvider.template`).
 * **Temperature.** Claude 4.7 and later answer `400` to a non-default temperature, and OpenAI's reasoning models do not take one. It is left out for those (`supportsTemperature`).
-* **Compression.** Newer Claude models can reject a conversation whose earlier turns or tools changed, which is what compression does. It stays off for Claude models outside Koog's list (`supportsCompression`).
+* **Compression.** Newer Claude models can reject a conversation whose earlier turns or tools changed, which is what compression and the trimming of old screens do. Opus 5.6, Sonnet 5.6 and Fable 5.2 [answer `400`](https://platform.claude.com/docs/en/build-with-claude/preserved-thinking/prefix-checks), and Haiku 5.5 may. Both stay off for Claude models outside Koog's list (`supportsCompression`).
 * **Output tokens.** Koog stops Claude at 2048 output tokens, and thinking counts towards that. The agent asks for 16000 unless `maxOutputTokens` is set.
 
 ### API keys
