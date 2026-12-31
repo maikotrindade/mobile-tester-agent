@@ -2,6 +2,7 @@ package server.model
 
 import agent.assertion.Assertions
 import agent.model.AppSetup
+import agent.model.Credentials
 import kotlinx.serialization.Serializable
 
 @Serializable
@@ -28,6 +29,7 @@ fun AgentRequest.validate(): ValidationResult {
         else if (!PACKAGE_NAME.matches(packageName)) add("Invalid packageName: $packageName")
         if (steps.isEmpty()) add("Missing steps")
         addAll(runErrors(setup, timeoutSeconds))
+        addAll(Credentials.errors(credentials, texts = steps + goal))
         steps.forEachIndexed { i, step -> if (step.isBlank()) add("Step ${i + 1} is blank") }
         addAll(Assertions.validate(assertions))
     }

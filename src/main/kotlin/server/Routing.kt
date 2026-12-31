@@ -5,6 +5,7 @@ import agent.MobileTestAgent
 import agent.SetupChecks
 import agent.executor.ApiKeys
 import agent.executor.ModelProvider
+import agent.model.Credentials
 import agent.model.RunOptions
 import agent.persona.Personas
 import agent.reporting.Redactor
@@ -53,7 +54,7 @@ fun Application.configureRouting() {
                     if (cfg.recordingEnabled) add("Recording enabled")
                 }.joinToString(" | ")
                 val options = request.toRunOptions()
-                val redactor = Redactor(options.secrets)
+                val redactor = Redactor(options.masked)
                 println(
                     "\n###### API REQUEST\n" +
                             "\n * Goal: ${redactor.redact(goal)}" +
@@ -93,7 +94,13 @@ fun Application.configureRouting() {
                 }
                 val goal = request.goal?.takeIf { it.isNotBlank() } ?: persona?.goal
                     ?: return@post call.respondText("Missing goal or persona", status = HttpStatusCode.BadRequest)
-                val options = RunOptions(request.secrets, deviceSerial = request.deviceSerial?.takeIf { it.isNotBlank() })
+                val errors = Credentials.errors(request.credentials, texts = listOf(goal))
+                if (errors.isNotEmpty()) {
+                    return@post call.respondText(errors.joinToString("\n"), status = HttpStatusCode.BadRequest)
+                }
+                val options = RunOptions(
+                    request.secrets, deviceSerial = request.deviceSerial?.takeIf { it.isNotBlank() }, credentials = request.credentials
+                )
                 val result = MobileTestAgent.explore(goal, request.packageName, persona, request.maxActions, options)
                 call.response.header(RUN_ID_HEADER, result.runId)
                 call.respond(checkNotNull(ReportRecorder.store.find(result.runId)).toExploreResponse())

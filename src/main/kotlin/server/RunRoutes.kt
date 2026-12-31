@@ -91,6 +91,8 @@ fun Route.runRoutes(
                 return@post call.respondText(errors.joinToString("\n"), status = HttpStatusCode.BadRequest)
             }
             val actions = ReplayPlan.of(recorded, request.values)
+            val missing = actions.filter { it.tool == "typeSecret" }.mapNotNull { it.args["name"] }.toSet() - request.credentials.keys
+            if (missing.isNotEmpty()) throw ReplayException("The run typed ${missing.joinToString()}. Send the value(s) in 'credentials'")
             val result = replay(recorded, actions, request.toRunOptions())
             println(result.message)
             call.response.header(RUN_ID_HEADER, result.runId)

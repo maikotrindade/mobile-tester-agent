@@ -15,6 +15,7 @@ Full documentation lives in [docs/](docs/). Start there for anything non-trivial
 | [docs/ai-agent.md](docs/ai-agent.md) | `MobileTestAgent`, strategy graph, system prompt, models |
 | [docs/tools.md](docs/tools.md) | Tool catalog, status-prefix convention, utility layer |
 | [docs/ai-skills.md](docs/ai-skills.md) | E2E test writer and maintainer skills in `skills/`, and their runner |
+| [docs/mcp.md](docs/mcp.md) | MCP server in `mcp/` that exposes runs and reports to coding agents |
 | [docs/frontend.md](docs/frontend.md) | React/Vite dashboard internals |
 | [docs/dependencies.md](docs/dependencies.md) | Every third-party library, by reason |
 

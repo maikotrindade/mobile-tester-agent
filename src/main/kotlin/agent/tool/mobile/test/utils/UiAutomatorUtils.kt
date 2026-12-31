@@ -24,10 +24,12 @@ object UiAutomatorUtils {
     }
 
     /**
-     * Raw uiautomator XML — keeps every attribute. The old dump is removed first, so a failed dump
+     * Raw uiautomator XML — keeps every attribute. Comes from [ScreenReader] when it works, otherwise
+     * from `uiautomator dump`. The old dump is removed first, so a failed dump
      * cannot return an earlier screen. Animated screens can fail once, hence the second try.
      */
     fun dumpUiHierarchyRaw(): String {
+        ScreenReader.read()?.let { return it.also(LoopGuard::onScreen) }
         var output = ""
         repeat(2) {
             output = AdbUtils.runAdb(

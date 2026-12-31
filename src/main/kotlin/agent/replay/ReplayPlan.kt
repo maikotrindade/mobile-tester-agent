@@ -9,13 +9,15 @@ import agent.tool.mobile.test.utils.ScreenSnapshot.LABEL_SEPARATOR
  * One recorded tool call, ready to be made again.
  *
  * @property near where the recorded tap landed, to choose between elements with the same name.
+ * @property private an argument was masked in the report, so it must not reach the model.
  * @property optional the element may be missing this time, like a permission dialog that was answered before.
  */
 data class ReplayAction(
     val tool: String,
     val args: Map<String, String>,
     val near: Pair<Int, Int>? = null,
-    val optional: Boolean = false
+    val optional: Boolean = false,
+    val private: Boolean = false
 ) {
     /** Typed text is left out: it may be private. */
     fun describe(): String {
@@ -46,6 +48,11 @@ object ReplayPlan {
             .filter { (tool, args, result) -> succeeded(result) && !(tool == "handleDialog" && args["action"] !in ANSWERS) }
         if (recorded.isEmpty()) throw ReplayException("The report has no actions: was logging disabled?")
 
+        // Leaving it out could turn a check nobody made into a pass.
+        if (recorded.any { (tool) -> tool == "askScreen" }) {
+            throw ReplayException("The run used askScreen, which needs a model, so it cannot be replayed")
+        }
+
         val masked = recorded.sumOf { (_, args) -> args.values.count { Redactor.MASK in it } }
         if (masked != values.size) {
             throw ReplayException("The report masks $masked value(s), and ${values.size} were sent. Send them in 'values', in the order they were used")
@@ -53,6 +60,7 @@ object ReplayPlan {
         val next = values.iterator()
         return recorded.map { (tool, args, result) ->
             action(tool, args.mapValues { if (Redactor.MASK in it.value) next.next() else it.value }, result)
+                .copy(private = args.values.any { Redactor.MASK in it })
         }
     }
 
@@ -72,6 +80,7 @@ object ReplayPlan {
             }
         }
         "inputText" -> ReplayAction(tool, args.named(tool, "fieldSelector", MaestroFlow.TYPED_INTO, result))
+        "typeSecret" -> ReplayAction(tool, args.named(tool, "fieldSelector", MaestroFlow.TYPED_INTO, result))
         "longPress", "doubleTap" -> ReplayAction(tool, args.named(tool, "text", MaestroFlow.PRESSED, result))
         "verifyElementState" -> ReplayAction(tool, args.named(tool, "text", STATE_OF, result))
         "drag" -> ReplayAction(tool, args.named(tool, "from", DRAGGED, result).named(tool, "to", DRAGGED, result, group = 2))

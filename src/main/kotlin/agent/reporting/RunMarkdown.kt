@@ -14,6 +14,7 @@ fun ReportManifest.toMarkdown(): String = buildString {
     verdictModel?.let { appendLine("- **Verdicts checked by:** ${plain(it)}") }
     appendLine("- **Cost:** ${usage.llmCalls} LLM calls, ${usage.totalTokens} tokens, ${toolCalls.values.sum()} tool calls")
     score?.let { appendLine("- **Score:** ${(it * 100).toInt()}%") }
+    healedFrom?.let { appendLine("- **Healed:** the agent took over from step $it") }
     error?.let { appendLine("- **Error:** ${plain(it)}") }
 
     if (steps.isNotEmpty()) {

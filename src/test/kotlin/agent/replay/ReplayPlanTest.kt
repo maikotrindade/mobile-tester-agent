@@ -70,6 +70,14 @@ class ReplayPlanTest {
     }
 
     @Test
+    fun `a check that needs a model is refused, not left out`() {
+        val error = assertFailsWith<ReplayException> {
+            plan(call("goBack", "OK: pressed back"), call("askScreen", "OK: The line goes up.", "question" to "Up or down?"))
+        }
+        assertContains(error.message.orEmpty(), "askScreen")
+    }
+
+    @Test
     fun `a report without actions cannot be replayed`() {
         assertFailsWith<ReplayException> { plan() }
     }

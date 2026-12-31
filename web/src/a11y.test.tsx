@@ -330,6 +330,15 @@ describe('a replay report', () => {
     expect(screen.getByText('claude-opus-5-6')).toBeVisible();
     expect(await violations()).toEqual([]);
   });
+
+  it('does not call a healed run passed', async () => {
+    serve({ ...manifest, mode: 'replay', outcome: 'HEALED', healedFrom: 3 });
+    await show('/reports');
+    expect(screen.getByText('Healed')).toBeVisible();
+    expect(screen.getByText(/The agent took over at step 3/)).toBeVisible();
+    expect(screen.queryByText('None: repeats a recorded run')).toBeNull();
+    expect(await violations()).toEqual([]);
+  });
 });
 
 describe('navigation', () => {
