@@ -1,6 +1,7 @@
 package agent.model
 
 import agent.tool.mobile.test.SecretTools
+import kotlinx.serialization.json.Json
 import kotlin.test.Test
 import kotlin.test.assertContains
 import kotlin.test.assertEquals
@@ -14,6 +15,12 @@ class CredentialsTest {
         assertEquals("typed '<login.password>' as <login.user>", credentials.hide("typed 'sam<Hunter2>' as Sam"))
         assertEquals("""text="<login.password>"""", credentials.hide("""text="sam&lt;Hunter2&gt;""""))
         assertEquals("label <login.password>", credentials.hide("label sam<Hun…"))
+    }
+
+    @Test
+    fun `hides a value with quotes and backslashes in a JSON result`() {
+        val value = """p"a\ss'1"""
+        assertEquals(""""typed '<pass>'"""", Credentials(mapOf("pass" to value)).hide(Json.encodeToString("typed '$value'")))
     }
 
     @Test

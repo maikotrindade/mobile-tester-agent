@@ -1,5 +1,7 @@
 package agent.model
 
+import kotlinx.serialization.json.Json
+
 /** Values the agent can type by name. Neither the model nor the report gets to see them. */
 class Credentials(private val values: Map<String, String> = emptyMap()) {
     val names: Set<String> get() = values.keys
@@ -11,7 +13,8 @@ class Credentials(private val values: Map<String, String> = emptyMap()) {
         val whole = setOf(value, xml(value))
         // A long label is cut off with "…", which leaves the start of the value.
         val cut = (value.length - 1 downTo MIN_LENGTH).map { value.take(it) + "…" }
-        (whole + cut).map { it to "<$name>" }
+        // Tool results reach the model as JSON strings.
+        (whole + cut).flatMap { setOf(it, Json.encodeToString(it).removeSurrounding("\"")) }.map { it to "<$name>" }
     }
 
     /** [text] with each value replaced by its name in angle brackets. */
