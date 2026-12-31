@@ -3,6 +3,7 @@ name: Web
 on:
   push:
     branches: [main]
+  workflow_call:
   pull_request:
 
 permissions:

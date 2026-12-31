@@ -77,6 +77,7 @@ Update the matching doc in the same pull request:
 | A skill or its runner | [docs/ai-skills.md](docs/ai-skills.md) |
 | The MCP server | [docs/mcp.md](docs/mcp.md) |
 | A dependency | [docs/dependencies.md](docs/dependencies.md) |
+| Anything users will notice | The `Unreleased` section of [CHANGELOG.md](CHANGELOG.md) |
 | An environment variable | [.env.example](.env.example) and [docs/getting-started.md](docs/getting-started.md) |
 
 ## Checks before opening a pull request
@@ -120,6 +121,8 @@ If you changed a tool, the strategy or the system prompt, also run a scenario on
 - Add a scope when it helps, such as `agent`, `tools`, `report`, `web` or `skills`: `feat(tools): read and answer system dialogs`.
 - Keep each commit to one logical change. A pull request can hold several commits.
 - In the pull request, say what changed, why, and how you tested it. Name the device and LLM if you ran a scenario, and add screenshots for dashboard changes.
+
+Maintainers publish versions as described in [docs/releasing.md](docs/releasing.md).
 
 ## Reporting a problem
 

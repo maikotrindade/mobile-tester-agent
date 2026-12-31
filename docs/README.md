@@ -27,6 +27,7 @@ The **Mobile Tester Agent** is an AI-powered mobile test automation system cover
 | [AI Skills](ai-skills.md) | Skills that write and maintain E2E tests, for Claude, Codex, Gemini and Grok |
 | [Frontend (web)](frontend.md) | React 19 + Vite dashboard, pages, theming, i18n, Firestore persistence, dev proxy |
 | [Dependencies](dependencies.md) | Every third-party library used in backend and frontend, with one-line descriptions |
+| [Releasing](releasing.md) | Versions, changelog and how to publish a release |
 
 ---
 
