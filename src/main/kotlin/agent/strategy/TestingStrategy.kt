@@ -12,8 +12,16 @@ import ai.koog.agents.core.dsl.extension.onToolCalls
 import ai.koog.prompt.message.MessagePart
 
 object TestingStrategy {
+    private const val CHARS_PER_TOKEN = 4
+
+    /** Trimming that ends just under the threshold would be needed again on the next turn. */
+    private const val ENOUGH = 0.75
+
+    private class Trimmed(val results: ReceivedToolResults, val enough: Boolean)
+
     /**
-     * @param compressAbove token usage that triggers history compression, or null to never compress
+     * @param compressAbove token usage above which old screens are shortened and, when that frees too little,
+     * the history is summarized. Null to never change the history.
      * @param hide applied to every tool result before the model gets it
      */
     fun create(compressAbove: Int?, parallelTools: Boolean, hide: (String) -> String = { it }) = strategy<String, String>("TestingStrategy") {
@@ -21,6 +29,15 @@ object TestingStrategy {
         val nodeExecuteToolMultiple by nodeExecuteTools(parallel = parallelTools)
         val nodeHideSecrets by node<ReceivedToolResults, ReceivedToolResults> { it.hiding(hide) }
         val nodeSendToolResultMultiple by nodeLLMSendToolResults()
+        // Changing history costs the provider's prompt cache, so it happens only above the threshold, like compression.
+        val nodeTrimScreens by node<ReceivedToolResults, Trimmed> { results ->
+            llm.writeSession {
+                val before = ScreenHistory.size(prompt.messages)
+                prompt = prompt.withMessages { ScreenHistory.trim(it) }
+                val saved = (before - ScreenHistory.size(prompt.messages)) / CHARS_PER_TOKEN
+                Trimmed(results, prompt.latestTokenUsage - saved <= (compressAbove ?: 0) * ENOUGH)
+            }
+        }
         val nodeCompressHistory by nodeLLMCompressHistory<ReceivedToolResults>()
 
         edge(nodeStart forwardTo nodeCallLLM)
@@ -39,8 +56,20 @@ object TestingStrategy {
         edge(nodeExecuteToolMultiple forwardTo nodeHideSecrets)
 
         edge(
-            (nodeHideSecrets forwardTo nodeCompressHistory)
+            (nodeHideSecrets forwardTo nodeTrimScreens)
                     onCondition { llm.readSession { compressAbove != null && prompt.latestTokenUsage > compressAbove } }
+        )
+
+        edge(
+            (nodeTrimScreens forwardTo nodeSendToolResultMultiple)
+                    onCondition { it.enough }
+                    transformed { it.results }
+        )
+
+        edge(
+            (nodeTrimScreens forwardTo nodeCompressHistory)
+                    onCondition { !it.enough }
+                    transformed { it.results }
         )
 
         edge(nodeCompressHistory forwardTo nodeSendToolResultMultiple)
