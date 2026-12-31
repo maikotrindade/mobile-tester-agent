@@ -18,6 +18,7 @@ Full documentation lives in [docs/](docs/). Start there for anything non-trivial
 | [docs/mcp.md](docs/mcp.md) | MCP server in `mcp/` that exposes runs and reports to coding agents |
 | [docs/frontend.md](docs/frontend.md) | React/Vite dashboard internals |
 | [docs/dependencies.md](docs/dependencies.md) | Every third-party library, by reason |
+| [docs/releasing.md](docs/releasing.md) | Versions, changelog, and the tag that publishes a GitHub release |
 
 ## Project layout
 
