@@ -6,6 +6,7 @@ set -e
 cd "$(dirname "$0")"
 
 cleanup() {
+  trap - EXIT INT TERM # kill 0 also signals this script, which would run cleanup again without end
   echo ""
   echo "Stopping services..."
   kill 0 2>/dev/null || true
@@ -22,7 +23,7 @@ echo "Starting Ktor backend on http://localhost:8080 ..."
 BACKEND_PID=$!
 
 echo "Waiting for backend to accept connections on :8080 ..."
-until curl -sf http://localhost:8080/report >/dev/null 2>&1; do sleep 1; done
+until curl -sf http://localhost:8080/models >/dev/null 2>&1; do sleep 1; done
 
 echo "Starting web dashboard on http://localhost:5173 ..."
 (cd web && npm run dev) &
