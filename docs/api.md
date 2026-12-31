@@ -20,7 +20,8 @@ Runs a single test scenario on the connected device. **Synchronous** — the res
 | `packageName` | string | yes | Platform-native app identifier — Android package id, iOS bundle id, or the bundle/package of a React Native app (e.g. `com.example.myapp`). Supplied by the caller; the backend has no hardcoded default and rejects the request with `400` if it is blank. |
 | `steps` | string[] | yes | Ordered list of natural-language steps the agent will execute |
 | `assertions` | object[] | no | Checks decided by code, not by the LLM. See [assertions.md](assertions.md) |
-| `secrets` | string[] | no | Values to mask in the report, the logs and the response, such as a test password |
+| `secrets` | string[] | no | Values to mask in the report, the logs and the response, such as a name in the test data. The model still sees them |
+| `credentials` | object | no | Values the agent types by name, such as `{"login.password": "..."}`. See [Credentials](#credentials) |
 | `setup` | object | no | State the app starts from. `clearData: true` **erases the app's data on the device**, as on a fresh install. `grantPermissions` lists runtime permissions to grant, such as `android.permission.CAMERA`. If the setup fails, the run ends before the LLM is called |
 | `timeoutSeconds` | int | no | Ends the run as failed when the agent works longer than this. No limit by default. An adb command that is under way finishes first |
 | `persona` | string | no | Id of a [persona](#get-personas). The phone is set up for it during the run, then put back |
@@ -29,6 +30,14 @@ Runs a single test scenario on the connected device. **Synchronous** — the res
 Text typed into a password-like field, `password: value` pairs, `Authorization` values and URL queries are masked even when they are not listed. **Screenshots and recordings are not masked.**
 
 Defined in [server/model/AgentRequest.kt](../src/main/kotlin/server/model/AgentRequest.kt).
+
+### Credentials
+
+The model gets the names in `credentials`, never the values. It types one with the [`typeSecret`](tools.md) tool. Where a value shows up on screen, the model reads its name instead, such as `<login.password>`. Values are masked in the report, the logs and the response, like `secrets`.
+
+- Write the name in the steps, not the value. A request with a value in the goal or a step is refused with `400`.
+- A name has letters, digits, `.`, `_` and `-`, and starts with a letter. A value has 4 characters or more, because shorter ones cannot be hidden reliably.
+- A value that the app shows in another form, such as `1234 5678` for `12345678`, is not recognised.
 
 ### Example
 
@@ -41,10 +50,11 @@ curl -X POST http://localhost:8080/run-test \
     "steps": [
       "Tap the Login button on the home screen",
       "Enter username test@example.com",
-      "Enter password hunter2",
+      "Enter login.password in the password field",
       "Tap Submit",
       "Verify the Profile screen is visible"
-    ]
+    ],
+    "credentials": { "login.password": "hunter2" }
   }'
 ```
 
@@ -90,6 +100,7 @@ Explores the app toward a goal, with no steps, and records the problems it meets
 | `persona` | string | if no `goal` | Id from [`GET /personas`](#get-personas) |
 | `maxActions` | int | no | Action budget given to the agent, 5 to 100. Default 30 |
 | `secrets` | string[] | no | Values to mask in the report, the logs and the response |
+| `credentials` | object | no | Values the agent types by name. See [Credentials](#credentials) |
 | `deviceSerial` | string | no | Device to run on, as in `/run-test` |
 
 ```bash
@@ -331,6 +342,7 @@ The body is optional:
 |---|---|
 | `values` | The values the report masked, such as a typed password, in the order they were used |
 | `setup`, `timeoutSeconds`, `deviceSerial` | As in [`POST /run-test`](#post-run-test). The original `setup` is not in the report, so send it again |
+| `credentials` | The credentials the recorded run typed by name. Without them the replay is refused with `400` |
 
 - Each action that worked is a step of the new report. Failed actions and those that only looked at the screen are left out.
 - Elements are found by name, for up to 10 seconds. Of several with the same name, the one nearest to the recorded tap is used. One with no name is tapped by position.
