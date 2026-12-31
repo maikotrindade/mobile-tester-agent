@@ -30,6 +30,7 @@ import agent.tool.mobile.test.MobileTestTools
 import agent.tool.mobile.test.StateTools
 import agent.tool.mobile.test.WaitTools
 import agent.tool.mobile.test.utils.AdbUtils
+import agent.tool.mobile.test.utils.ScreenReader
 import ai.koog.agents.core.agent.AIAgent
 import ai.koog.agents.core.agent.GraphAIAgent
 import ai.koog.agents.core.agent.config.AIAgentConfig
@@ -179,6 +180,7 @@ object MobileTestAgent {
         val noDevice = AdbUtils.connect(options.deviceSerial)
         ReportRecorder.startRun(goal, packageName, steps, config, persona?.id, options, mode)
         LoopGuard.start()
+        ScreenReader.open()
         val problem = noDevice ?: run {
             CrashMonitor.start(packageName)
             options.setup.apply(packageName)?.let { "Setup: $it" }

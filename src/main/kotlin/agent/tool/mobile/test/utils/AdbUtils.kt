@@ -21,6 +21,12 @@ object AdbUtils {
         return runAdbOn(targetSerial, *args)
     }
 
+    /** Starts an adb command that keeps running, on [targetSerial] when set. Its error output is dropped. */
+    fun startAdb(vararg args: String): Process =
+        ProcessBuilder(listOf("adb") + targetSerial?.let { listOf("-s", it) }.orEmpty() + args)
+            .redirectError(ProcessBuilder.Redirect.DISCARD)
+            .start()
+
     /** Runs adb on [serial] and leaves the device of the current run alone. */
     fun runAdbOn(serial: String?, vararg args: String): String {
         return try {
