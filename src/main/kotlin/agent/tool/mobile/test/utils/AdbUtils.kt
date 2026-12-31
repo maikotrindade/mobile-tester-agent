@@ -1,6 +1,7 @@
 package agent.tool.mobile.test.utils
 
 import agent.tool.mobile.health.LoopGuard
+import java.io.IOException
 
 object AdbUtils {
     /** Serial of the device targeted for this test session. Set by connectDevice(). */
@@ -21,6 +22,12 @@ object AdbUtils {
         return runAdbOn(targetSerial, *args)
     }
 
+    /** Starts an adb command that keeps running, on [targetSerial] when set. Its error output is dropped. */
+    fun startAdb(vararg args: String): Process =
+        ProcessBuilder(listOf("adb") + targetSerial?.let { listOf("-s", it) }.orEmpty() + args)
+            .redirectError(ProcessBuilder.Redirect.DISCARD)
+            .start()
+
     /** Runs adb on [serial] and leaves the device of the current run alone. */
     fun runAdbOn(serial: String?, vararg args: String): String {
         return try {
@@ -38,6 +45,17 @@ object AdbUtils {
         } catch (e: Exception) {
             "Error running adb ${args.joinToString(" ")}: ${e.message}"
         }
+    }
+
+    /** The screen of the target device as a PNG, or null when it could not be captured. */
+    fun screenshot(): ByteArray? = try {
+        val process = ProcessBuilder(listOf("adb") + targetSerial?.let { listOf("-s", it) }.orEmpty() + listOf("exec-out", "screencap", "-p"))
+            .redirectError(ProcessBuilder.Redirect.DISCARD)
+            .start()
+        val png = process.inputStream.readBytes()
+        png.takeIf { process.waitFor() == 0 && it.isNotEmpty() }
+    } catch (_: IOException) {
+        null
     }
 
     /**

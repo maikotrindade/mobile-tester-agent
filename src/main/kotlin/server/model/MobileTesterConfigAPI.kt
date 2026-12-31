@@ -8,6 +8,8 @@ import kotlinx.serialization.Serializable
 @Serializable
 data class MobileTesterConfigAPI(
     var executorInfoId: String = "Gemini3Pro",
+    /** Model that checks the steps the agent passed, as `provider:model`. Null for no check. */
+    var verdictExecutorInfoId: String? = null,
     var llmTemperature: Double = 0.0,
     var maxAgentIterations: Int = 50,
     var maxOutputTokens: Int? = null,
@@ -29,6 +31,7 @@ fun MobileTesterConfigAPI.toMobileConfig(): MobileTesterConfig {
     require(compressionThreshold >= 2000) { "compressionThreshold must be at least 2000" }
     return MobileTesterConfig(
         model = ModelCatalog.find(executorInfoId),
+        verdictModel = verdictExecutorInfoId?.takeIf { it.isNotBlank() }?.let(ModelCatalog::find),
         llmTemperature = llmTemperature,
         maxAgentIterations = maxAgentIterations,
         maxOutputTokens = maxOutputTokens,

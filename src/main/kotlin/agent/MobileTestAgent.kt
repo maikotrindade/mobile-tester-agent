@@ -3,6 +3,7 @@
 package agent
 
 import agent.exploration.ExplorationTools
+import agent.model.Credentials
 import agent.model.MobileTesterConfig
 import agent.model.RunOptions
 import agent.persona.DeviceSetup
@@ -11,14 +12,19 @@ import agent.persona.Persona
 import agent.persona.PersonaDevice
 import agent.persona.Personas
 import agent.prompt.EXPLORATION_PROMPT
+import agent.prompt.HEALING_RULES
 import agent.prompt.SCENARIO_PROMPT
+import agent.prompt.healingBrief
 import agent.replay.ReplayAction
 import agent.replay.ReplayPlan
 import agent.replay.Replayer
 import agent.replay.ToolCaller
 import agent.reporting.ReportManifest
 import agent.reporting.ReportRecorder
+import agent.reporting.StepVerdicts
 import agent.reporting.ToolCall
+import agent.reporting.Verdict
+import agent.reporting.VerdictCheck
 import agent.strategy.TestingStrategy
 import agent.tool.mobile.health.AppHealthTools
 import agent.tool.mobile.health.CrashMonitor
@@ -29,17 +35,22 @@ import agent.tool.mobile.test.DialogTools
 import agent.tool.mobile.test.GestureTools
 import agent.tool.mobile.test.KnowledgeTools
 import agent.tool.mobile.test.MobileTestTools
+import agent.tool.mobile.test.SecretTools
 import agent.tool.mobile.test.StateTools
+import agent.tool.mobile.test.VisionTools
 import agent.tool.mobile.test.WaitTools
 import agent.tool.mobile.test.utils.AdbUtils
+import agent.tool.mobile.test.utils.ScreenReader
 import ai.koog.agents.core.agent.AIAgent
 import ai.koog.agents.core.agent.GraphAIAgent
 import ai.koog.agents.core.agent.config.AIAgentConfig
 import ai.koog.agents.core.feature.handler.agent.AgentStartingContext
 import ai.koog.agents.core.tools.ToolRegistry
 import ai.koog.agents.core.tools.reflect.ToolSet
+import ai.koog.agents.features.eventHandler.feature.EventHandlerConfig
 import ai.koog.agents.features.eventHandler.feature.handleEvents
 import ai.koog.prompt.dsl.prompt
+import ai.koog.prompt.executor.model.PromptExecutor
 import ai.koog.prompt.params.LLMParams
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.seconds
@@ -116,7 +127,10 @@ object MobileTestAgent {
         }
     }
 
-    /** Repeats the [actions] of a recorded run with no model, and stops at the first one that no longer works. */
+    /**
+     * Repeats the [actions] of a recorded run with no model. At the first one that no longer works it stops,
+     * or lets the agent go on from there when the options ask to heal.
+     */
     suspend fun replay(recorded: ReportManifest, actions: List<ReplayAction>, options: RunOptions) = exclusive {
         val persona = recorded.persona?.let(Personas::find)
         val steps = actions.map { it.describe() }
@@ -126,10 +140,16 @@ object MobileTestAgent {
         supervisorScope {
             val job = async(Dispatchers.IO) {
                 persona?.let { personaDevice.apply(it, recorded.packageName) }
-                val caller = ToolCaller(toolSets())
+                val credentials = Credentials(options.credentials)
+                val toolSets = toolSets(credentials)
+                val caller = ToolCaller(toolSets)
                 val replayer = Replayer(call = caller::call)
                 val limit = options.timeoutSeconds?.seconds ?: Duration.INFINITE
-                val summary = withTimeoutOrNull(limit) { repeatActions(actions, replayer) }
+                val summary = withTimeoutOrNull(limit) {
+                    repeatActions(actions, replayer) { failed, reason ->
+                        if (options.heal) heal(healingBrief(recorded.scenario, actions, failed, reason), toolSets, credentials, failed + 1) else null
+                    }
+                }
                 if (summary == null) ReportRecorder.endRun("failed", error = "Timed out after ${options.timeoutSeconds} s")
                 else ReportRecorder.endRun("completed", finalOutput = summary)
             }
@@ -150,8 +170,34 @@ object MobileTestAgent {
         }
     }
 
-    /** Returns one line per action, in the format of the agent's own summary. */
-    private suspend fun repeatActions(actions: List<ReplayAction>, replayer: Replayer): String = buildString {
+    /** Goes on with a replay from [step], on the screen where it stopped. Returns the agent's summary of the rest. */
+    private suspend fun heal(brief: String, toolSets: List<ToolSet>, credentials: Credentials, step: Int): String {
+        ReportRecorder.recordHealing(step)
+        val config = config
+        val executor = config.model.createExecutor(config.llmMaxAttempts)
+        LoopGuard.start()
+        try {
+            val tools = ToolRegistry { toolSets.forEach { tools(it) } }
+            val agent = createAgent(config, executor, SCENARIO_PROMPT + HEALING_RULES, tools, credentials, config.maxAgentIterations)
+            // The brief quotes the screen.
+            return agent.run(credentials.hide(brief))
+        } finally {
+            LoopGuard.finish()
+            executor.close()
+        }
+    }
+
+    /**
+     * Returns one line per action, in the format of the agent's own summary.
+     *
+     * @param onFailure gets the index of an action that no longer works and the reason. Returns the summary of
+     * that action and the rest, or null to stop there. Not called when the app crashed or did not start.
+     */
+    private suspend fun repeatActions(
+        actions: List<ReplayAction>,
+        replayer: Replayer,
+        onFailure: suspend (Int, String) -> String?
+    ): String = buildString {
         actions.forEachIndexed { i, action ->
             currentCoroutineContext().ensureActive()
             val result = replayer.perform(action)
@@ -163,13 +209,20 @@ object MobileTestAgent {
             val worked = ReplayPlan.succeeded(result) || action.optional
             val reason = problems.firstOrNull()?.let { "the app had a problem: ${it.kind} ${it.detail}" } ?: result.lineSequence().first()
             val passed = worked && problems.isEmpty()
+            if (!passed && problems.isEmpty() && action.tool != "startTestingScenario") {
+                onFailure(i, reason)?.let {
+                    appendLine(it)
+                    return@buildString
+                }
+            }
             appendLine("Step ${i + 1}: ${if (passed) "PASS" else "FAIL"} — $reason")
             if (!passed) return@buildString
         }
     }
 
-    private fun toolSets(): List<ToolSet> =
-        listOf(MobileTestTools(), WaitTools(), GestureTools(), DialogTools(), StateTools(), DeviceTools(), AppHealthTools())
+    private fun toolSets(credentials: Credentials): List<ToolSet> =
+        listOf(MobileTestTools(), WaitTools(), GestureTools(), DialogTools(), StateTools(), DeviceTools(), AppHealthTools()) +
+                if (credentials.names.isEmpty()) emptyList() else listOf(SecretTools(credentials))
 
     /** Opens the report and gets the device ready. Returns what is wrong, with the report closed, or null to go on. */
     private fun prepare(
@@ -184,6 +237,7 @@ object MobileTestAgent {
         val noDevice = AdbUtils.connect(options.deviceSerial)
         ReportRecorder.startRun(goal, packageName, steps, config, persona?.id, options, mode)
         LoopGuard.start()
+        ScreenReader.open()
         val problem = noDevice ?: run {
             CrashMonitor.start(packageName)
             options.setup.apply(packageName)?.let { "Setup: $it" }
@@ -209,6 +263,7 @@ object MobileTestAgent {
         val model = config.model
         val executor = model.createExecutor(config.llmMaxAttempts)
         val resultDeferred = CompletableDeferred<String>()
+        val credentials = Credentials(options.credentials)
 
         prepare(goal, appPackage, steps, persona, options, if (exploring) "explore" else "scenario")?.let { problem ->
             executor.close()
@@ -216,96 +271,51 @@ object MobileTestAgent {
         }
         val deviceSetup = persona?.let { personaDevice.apply(it, appPackage) }
 
-        val llmParams = LLMParams(
-            temperature = config.llmTemperature.takeIf { model.supportsTemperature },
-            maxTokens = config.maxOutputTokens ?: model.defaultMaxOutputTokens
-        )
-        val agentConfig = AIAgentConfig(
-            prompt = prompt("mobileTester", llmParams) {
-                system(if (exploring) EXPLORATION_PROMPT else SCENARIO_PROMPT)
-            },
-            model = model.llm,
-            // Looking, acting and checking each cost a request and a tool call, plus room for the findings.
-            maxAgentIterations = maxOf(config.maxAgentIterations, (maxActions ?: 0) * 8)
-        )
-
         // Another persona can mean another language, and so other labels.
         val earlier = ReportRecorder.store.list().filter { it.packageName == appPackage && it.persona == persona?.id }
         val routes = AppMap.of(earlier.take(KNOWN_RUNS))
         val toolRegistry = ToolRegistry {
-            toolSets().forEach { tools(it) }
+            toolSets(credentials).forEach { tools(it) }
             if (exploring) tools(ExplorationTools())
             if (routes.isNotEmpty()) tools(KnowledgeTools(routes))
+            // A picture cannot be masked, so it would show the model a credential that is on screen.
+            if (model.supportsVision && credentials.names.isEmpty()) tools(VisionTools(model, executor, llmParams(config)))
         }
 
-        val agent = AIAgent(
-            promptExecutor = executor,
-            strategy = TestingStrategy.create(
-                compressAbove = config.compressionThreshold.takeIf { config.compressHistory && model.supportsCompression },
-                parallelTools = config.parallelToolCalls
-            ),
-            agentConfig = agentConfig,
-            toolRegistry = toolRegistry
+        val agent = createAgent(
+            config, executor, if (exploring) EXPLORATION_PROMPT else SCENARIO_PROMPT, toolRegistry, credentials,
+            // Looking, acting and checking each cost a request and a tool call, plus room for the findings.
+            maxIterations = maxOf(config.maxAgentIterations, (maxActions ?: 0) * 8)
         ) {
-            handleEvents {
-                onAgentStarting { eventContext: AgentStartingContext ->
-                    println("Starting strategy: ${(eventContext.agent as? GraphAIAgent<*, *>)?.strategy?.name ?: eventContext.agent.id}")
-                }
+            onAgentStarting { eventContext: AgentStartingContext ->
+                println("Starting strategy: ${(eventContext.agent as? GraphAIAgent<*, *>)?.strategy?.name ?: eventContext.agent.id}")
+            }
 
-                onToolCallStarting { eventContext ->
-                    val call = ReportRecorder.redact(ToolCall.of(eventContext.toolName, eventContext.toolArgs, ""))
-                    println("Tool called: tool ${call.name}, args ${call.args}")
+            onAgentExecutionFailed { eventContext ->
+                println("An error occurred: ${eventContext.error.message}\n${eventContext.error.stackTraceToString()}")
+                // A cancelled run is closed as "stopped" by invokeOnCompletion below.
+                if (eventContext.error !is CancellationException) {
+                    ReportRecorder.endRun("failed", error = eventContext.error.message)
                 }
+            }
 
-                onToolCallCompleted { eventContext ->
-                    ReportRecorder.recordToolCall(
-                        ToolCall.of(eventContext.toolName, eventContext.toolArgs, eventContext.toolResult)
-                    )
-                    ReportRecorder.captureScreenshot(eventContext.toolName)
-                    ReportRecorder.recordProblems(CrashMonitor.poll())
-                }
-
-                onToolCallFailed { eventContext ->
-                    ReportRecorder.recordToolCall(
-                        ToolCall.of(eventContext.toolName, eventContext.toolArgs, "ERROR: ${eventContext.message}")
-                    )
-                }
-
-                onLLMCallCompleted { eventContext ->
-                    val meta = eventContext.response?.metaInfo
-                    ReportRecorder.recordLlmCall(
-                        model = eventContext.model.id,
-                        inputTokens = meta?.inputTokensCount,
-                        outputTokens = meta?.outputTokensCount,
-                        totalTokens = meta?.totalTokensCount
-                    )
-                }
-
-                onAgentExecutionFailed { eventContext ->
-                    println("An error occurred: ${eventContext.error.message}\n${eventContext.error.stackTraceToString()}")
-                    // A cancelled run is closed as "stopped" by invokeOnCompletion below.
-                    if (eventContext.error !is CancellationException) {
-                        ReportRecorder.endRun("failed", error = eventContext.error.message)
+            onAgentCompleted { eventContext ->
+                val checked = if (exploring) null else checkVerdicts(goal, eventContext.result?.toString().orEmpty(), config, credentials)
+                ReportRecorder.endRun("completed", finalOutput = eventContext.result?.toString())
+                resultDeferred.complete(
+                    if (eventContext.result != null) {
+                        "onAgentFinished: ${checked ?: eventContext.result.toString()}"
+                    } else {
+                        "Something went wrong."
                     }
-                }
-
-                onAgentCompleted { eventContext ->
-                    ReportRecorder.endRun("completed", finalOutput = eventContext.result?.toString())
-                    resultDeferred.complete(
-                        if (eventContext.result != null) {
-                            "onAgentFinished: ${eventContext.result.toString()}"
-                        } else {
-                            "Something went wrong."
-                        }
-                    )
-                }
-
+                )
             }
         }
 
         val testScenario = buildString {
             appendLine("Goal: $goal")
             appendLine("App package (use this exact value for startTestingScenario): $appPackage")
+            if (credentials.names.isNotEmpty()) appendLine("Credentials, to type with typeSecret by name: ${credentials.names.joinToString()}")
             if (persona != null && deviceSetup != null) append(personaBrief(persona, deviceSetup))
             if (exploring) {
                 appendLine("Action budget: $maxActions actions (taps, swipes, typing, back). Looking at the screen is free.")
@@ -362,6 +372,85 @@ object MobileTestAgent {
             LoopGuard.finish()
             currentJob = null
             executor.close()
+        }
+    }
+
+    /** Has a second model look at a run that passed. Returns the corrected summary when it disputes a step, or null. */
+    private suspend fun checkVerdicts(goal: String, summary: String, config: MobileTesterConfig, credentials: Credentials): String? {
+        val model = config.verdictModel ?: return null
+        val (steps, calls) = ReportRecorder.claims(summary)
+        // A step that failed or has no verdict already decides the outcome.
+        if (steps.isEmpty() || steps.any { it.verdict != Verdict.PASS }) return null
+        val disputes = VerdictCheck.disputes(model, config, goal, steps, calls, credentials)
+        ReportRecorder.recordVerdictCheck(model.llm.id, disputes)
+        return if (disputes.isEmpty()) null else StepVerdicts.summary(StepVerdicts.dispute(steps, disputes))
+    }
+
+    private fun llmParams(config: MobileTesterConfig) = LLMParams(
+        temperature = config.llmTemperature.takeIf { config.model.supportsTemperature },
+        maxTokens = config.maxOutputTokens ?: config.model.defaultMaxOutputTokens
+    )
+
+    /** An agent whose tool and model calls go to the report. [onEvents] adds what is particular to one kind of run. */
+    private fun createAgent(
+        config: MobileTesterConfig,
+        executor: PromptExecutor,
+        systemPrompt: String,
+        tools: ToolRegistry,
+        credentials: Credentials,
+        maxIterations: Int,
+        onEvents: EventHandlerConfig.() -> Unit = {}
+    ): AIAgent<String, String> {
+        val model = config.model
+        return AIAgent(
+            promptExecutor = executor,
+            strategy = TestingStrategy.create(
+                compressAbove = config.compressionThreshold.takeIf { config.compressHistory && model.supportsCompression },
+                parallelTools = config.parallelToolCalls,
+                hide = credentials::hide
+            ),
+            agentConfig = AIAgentConfig(
+                prompt = prompt("mobileTester", llmParams(config)) { system(systemPrompt) },
+                model = model.llm,
+                maxAgentIterations = maxIterations
+            ),
+            toolRegistry = tools
+        ) {
+            handleEvents {
+                recordCalls()
+                onEvents()
+            }
+        }
+    }
+
+    private fun EventHandlerConfig.recordCalls() {
+        onToolCallStarting { eventContext ->
+            val call = ReportRecorder.redact(ToolCall.of(eventContext.toolName, eventContext.toolArgs, ""))
+            println("Tool called: tool ${call.name}, args ${call.args}")
+        }
+
+        onToolCallCompleted { eventContext ->
+            ReportRecorder.recordToolCall(
+                ToolCall.of(eventContext.toolName, eventContext.toolArgs, eventContext.toolResult)
+            )
+            ReportRecorder.captureScreenshot(eventContext.toolName)
+            ReportRecorder.recordProblems(CrashMonitor.poll())
+        }
+
+        onToolCallFailed { eventContext ->
+            ReportRecorder.recordToolCall(
+                ToolCall.of(eventContext.toolName, eventContext.toolArgs, "ERROR: ${eventContext.message}")
+            )
+        }
+
+        onLLMCallCompleted { eventContext ->
+            val meta = eventContext.response?.metaInfo
+            ReportRecorder.recordLlmCall(
+                model = eventContext.model.id,
+                inputTokens = meta?.inputTokensCount,
+                outputTokens = meta?.outputTokensCount,
+                totalTokens = meta?.totalTokensCount
+            )
         }
     }
 

@@ -7,11 +7,12 @@ import { useLanguage } from './i18n/useLanguage';
 import { reportStatus } from './run/reportStatus';
 import { useRun } from './run/useRun';
 
-type LastRun = 'running' | 'completed' | 'passed' | 'failed' | 'stopped';
+type LastRun = 'running' | 'completed' | 'passed' | 'healed' | 'failed' | 'stopped';
 
 const statusIcon: Record<Exclude<LastRun, 'running'>, IconName> = {
   completed: 'dot',
   passed: 'check',
+  healed: 'alert',
   failed: 'cross',
   stopped: 'stop',
 };

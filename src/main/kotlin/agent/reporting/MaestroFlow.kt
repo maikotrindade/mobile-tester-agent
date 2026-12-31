@@ -37,6 +37,7 @@ object MaestroFlow {
         }
         val commands = mutableListOf<String>()
         var texts = 0
+        val variables = linkedSetOf<String>()
         calls.forEach { call ->
             val args = arguments(call.args)
             val result = withoutChanges(call.result.orEmpty())
@@ -52,6 +53,14 @@ object MaestroFlow {
                     commands += "- tapOn:\n    ${selector(contains(field(result, args["fieldSelector"].orEmpty())))}"
                     commands += "- eraseText"
                     commands += "- inputText: \"\${TEXT_${++texts}}\""
+                    commands += "- hideKeyboard"
+                }
+                "typeSecret" -> {
+                    val variable = args["name"].orEmpty().uppercase().replace(Regex("[^A-Z0-9]"), "_")
+                    variables += variable
+                    commands += "- tapOn:\n    ${selector(contains(field(result, args["fieldSelector"].orEmpty())))}"
+                    commands += "- eraseText"
+                    commands += "- inputText: \"\${$variable}\""
                     commands += "- hideKeyboard"
                 }
                 "longPress", "doubleTap" -> {
@@ -78,8 +87,9 @@ object MaestroFlow {
         }
         return buildString {
             appendLine("# Recorded from a run. Review it before you rely on it.")
-            if (texts > 0) {
-                appendLine("# Typed texts are left out. Run: maestro test " + (1..texts).joinToString(" ") { "-e TEXT_$it=\"...\"" } + " flow.yaml")
+            variables += (1..texts).map { "TEXT_$it" }
+            if (variables.isNotEmpty()) {
+                appendLine("# Typed texts are left out. Run: maestro test " + variables.joinToString(" ") { "-e $it=\"...\"" } + " flow.yaml")
             }
             appendLine("appId: ${quote(report.packageName)}")
             appendLine("name: ${quote(report.scenario)}")
