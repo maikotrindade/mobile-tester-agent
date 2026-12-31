@@ -337,6 +337,8 @@ The body is optional:
 - The checks the agent made are made again. The replay stops at the first action that no longer works, or when the app crashes, and its `outcome` is `FAILED`.
 - A system dialog that does not come back is skipped.
 
+A run that used `askScreen` cannot be replayed, because its answers came from a model.
+
 A failed replay means that the app no longer follows the recorded path. That can be a bug or an intended change, so run the scenario itself before you report one.
 
 | Status | When |
