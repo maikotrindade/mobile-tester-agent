@@ -9,13 +9,15 @@ import agent.tool.mobile.test.utils.ScreenSnapshot.LABEL_SEPARATOR
  * One recorded tool call, ready to be made again.
  *
  * @property near where the recorded tap landed, to choose between elements with the same name.
+ * @property private an argument was masked in the report, so it must not reach the model.
  * @property optional the element may be missing this time, like a permission dialog that was answered before.
  */
 data class ReplayAction(
     val tool: String,
     val args: Map<String, String>,
     val near: Pair<Int, Int>? = null,
-    val optional: Boolean = false
+    val optional: Boolean = false,
+    val private: Boolean = false
 ) {
     /** Typed text is left out: it may be private. */
     fun describe(): String {
@@ -53,6 +55,7 @@ object ReplayPlan {
         val next = values.iterator()
         return recorded.map { (tool, args, result) ->
             action(tool, args.mapValues { if (Redactor.MASK in it.value) next.next() else it.value }, result)
+                .copy(private = args.values.any { Redactor.MASK in it })
         }
     }
 

@@ -46,7 +46,12 @@ object StepVerdicts {
 
 /** The answer to "did the test pass?", which a finished agent alone does not give. */
 @Serializable
-enum class Outcome { PASSED, FAILED, INCONCLUSIVE }
+enum class Outcome {
+    PASSED, FAILED, INCONCLUSIVE,
+
+    /** A replay in which every step passed, but only because the agent took over. The app no longer follows the recording. */
+    HEALED
+}
 
 fun outcomeOf(status: String, steps: List<StepVerdict>, assertions: List<AssertionResult> = emptyList()): Outcome = when {
     steps.any { it.verdict == Verdict.FAIL } -> Outcome.FAILED

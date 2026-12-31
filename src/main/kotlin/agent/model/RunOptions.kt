@@ -14,7 +14,9 @@ data class RunOptions(
     /** Device to run on. Null prefers an emulator, then the first one that is online. */
     val deviceSerial: String? = null,
     /** Values the agent types by name, without seeing them. */
-    val credentials: Map<String, String> = emptyMap()
+    val credentials: Map<String, String> = emptyMap(),
+    /** Only for a replay: the agent takes over from the first action that no longer works. */
+    val heal: Boolean = false
 ) {
     /** Everything the report, the logs and the response must not show. */
     val masked: List<String> get() = secrets + credentials.values

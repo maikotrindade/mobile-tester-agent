@@ -14,6 +14,7 @@ import agent.tool.mobile.health.AppProblem
 import agent.tool.mobile.health.CrashMonitor
 import agent.tool.mobile.health.LoopGuard
 import agent.tool.mobile.test.utils.AdbUtils
+import agent.tool.mobile.test.utils.ScreenReader
 import io.github.cdimascio.dotenv.dotenv
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.JsonObject
@@ -61,6 +62,8 @@ data class ReportManifest(
     val findings: MutableList<Finding> = mutableListOf(),
     /** The run was cut short because its actions kept showing the same screens. */
     var stuck: Boolean = false,
+    /** The step of a replay from which the agent took over. */
+    var healedFrom: Int? = null,
     var model: String? = null,
     var durationMs: Long? = null,
     var usage: TokenUsage = TokenUsage(),
@@ -158,6 +161,12 @@ object ReportRecorder {
         trace.usage = trace.usage.plus(inputTokens, outputTokens, totalTokens)
         m.model = model
         m.usage = trace.usage
+        flush()
+    }
+
+    @Synchronized
+    fun recordHealing(step: Int) {
+        manifest?.healedFrom = step
         flush()
     }
 
@@ -266,6 +275,7 @@ object ReportRecorder {
     fun endRun(status: String, finalOutput: String? = null, error: String? = null) {
         val m = manifest ?: return
         if (m.endedAt != null) return
+        ScreenReader.close() // the final screen is read with uiautomator, which needs the connection
         videoChunker?.stop()
         videoChunker = null
         recordProblems(CrashMonitor.all())
@@ -278,6 +288,7 @@ object ReportRecorder {
         m.assertions = checkAssertions(m, finalOutput)
         m.score = Assertions.score(m.assertions)
         m.outcome = if (m.mode == "explore") null else outcomeOf(status, m.steps, m.assertions)
+            .let { if (it == Outcome.PASSED && m.healedFrom != null) Outcome.HEALED else it }
         val now = Instant.now()
         m.endedAt = isoFmt.format(now)
         m.durationMs = Duration.between(Instant.parse(m.startedAt), now).toMillis()

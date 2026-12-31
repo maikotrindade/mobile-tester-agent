@@ -109,7 +109,9 @@ Fallback when selectors can't find an element. Sends `adb shell input tap`.
 #### `inputText(fieldSelector: String, text: String, selectorType: String = "any"): String`
 Taps the field (same selector logic as `tap`), deletes what it holds, types `text`, reads the field back, and hides the keyboard. Returns:
 * `OK: typed '<text>' into '<selector>'`, with `, but the field shows '<other>'` when the app changed it (a phone mask, a length limit)
-* `ERROR: ...` when the tap put no text field in focus, the field stayed empty, or the text has a character `adb shell input text` cannot type (anything but printable ASCII). In that last case nothing is typed
+* `ERROR: ...` when the tap put no text field in focus, the field stayed empty, or the field refused text with accents, emoji or line breaks. In that last case nothing is typed
+
+Printable ASCII is typed as key presses. `adb shell input text` cannot type anything else, so text with accents, emoji or line breaks is set as a whole by the [screen reader](#screenreader--fast-screen-reads) on the device. The app sees the change, but no key presses. The clipboard is not used.
 
 The text is quoted for the device shell, so `& ; $ ' "` and similar are typed as they are. See `TextInput.kt`.
 
@@ -163,7 +165,7 @@ Confirms a screen transition: the element you expected to leave is gone. An unre
 Defined in [WaitTools.kt](../src/main/kotlin/agent/tool/mobile/test/WaitTools.kt).
 
 #### `waitForElement(text, gone = false, timeoutMs = 10000, selectorType = "any"): String`
-Reads the screen until the element appears, or disappears with `gone = true`. Returns `VISIBLE: <n> match(es) for '<text>' after <ms>ms`, `OK: '<text>' is gone after <ms>ms`, or `TIMEOUT: ...`. One read takes 2–3 seconds on an emulator, so the wait can end that much after the limit.
+Reads the screen until the element appears, or disappears with `gone = true`. Returns `VISIBLE: <n> match(es) for '<text>' after <ms>ms`, `OK: '<text>' is gone after <ms>ms`, or `TIMEOUT: ...`. A read of a moving screen takes up to 5 seconds, so the wait can end that much after the limit.
 
 #### `scrollUntilVisible(text, direction = "down", area = "", selectorType = "any"): String`
 Swipes half a screen at a time, at most 15 times, until the element is on screen. `area` is the ref of a scroll area (`@e12`), for a carousel inside a page. When a swipe moves nothing, the end is reached and it returns `NOT_FOUND: ... Reached the end after <n> swipe(s)`.
@@ -270,7 +272,8 @@ The `@Tool` methods are thin wrappers — the real work lives in three utility o
 
 [agent/tool/mobile/test/utils/UiAutomatorUtils.kt](../src/main/kotlin/agent/tool/mobile/test/utils/UiAutomatorUtils.kt) handles:
 
-* **`dumpUiHierarchy()`** — removes the previous dump, runs `uiautomator dump` to `/sdcard/window_dump.xml`, `cat`s it back (one retry), and strips noisy attributes (`index`, `package`, `class`, `checkable`, …) to slim the LLM's context.
+* **`dumpUiHierarchyRaw()`** — asks `ScreenReader` for the screen. When that fails, removes the previous dump, runs `uiautomator dump` to `/sdcard/window_dump.xml` and `cat`s it back (one retry).
+* **`dumpUiHierarchy()`** — the same, and strips noisy attributes (`index`, `package`, `class`, `checkable`, …) to slim the LLM's context.
 * **`readScreen()`** — dumps the hierarchy and parses it with `UiHierarchy.parse`. Returns `null` when the screen could not be read. Tools turn that into `ERROR`, never into "not found" or "not visible".
 * **`findUiElementsByText(text, selectorType)`** — `readScreen()` + `UiHierarchy.find`, with the tap center of each match.
 * **`findTarget(text, selectorType, position)`** — the one element an action should hit, or the message that explains why there is none.
@@ -278,6 +281,16 @@ The `@Tool` methods are thin wrappers — the real work lives in three utility o
 * **`tapByCoordinates(x, y)`** — same, raw coordinates.
 * **`scrollScreenVertically(distance, durationMs)`** / **`scrollScreenHorizontally(...)`** — adaptive swipe: start coords are 75% or 25% of the screen dimension depending on direction sign, end coords are clamped to the screen.
 * **`getScreenSize()`** — parses `WxH` from `wm size`.
+
+### `ScreenReader` — fast screen reads
+
+[agent/tool/mobile/test/utils/ScreenReader.kt](../src/main/kotlin/agent/tool/mobile/test/utils/ScreenReader.kt) keeps a small program running on the device from the first read of a run to its end. It returns the same XML as `uiautomator dump`, because it calls the same system classes, but it does not start up again for each read. On an Android 16 emulator a read took 0.02–0.09 s on a still screen and 0.6–1.1 s right after an action, against 2.3 s.
+
+* Nothing is installed. A 4 KB file is pushed to `/data/local/tmp`, and the program ends when the run ends or the backend stops.
+* A screen that never stops moving is read as it is after 5 seconds.
+* After two failures in a run, `uiautomator dump` is used until the run ends.
+* Android allows one such connection at a time, so running `uiautomator dump` yourself during a run fails. Accessibility services such as TalkBack are paused during a run.
+* The source is in [device/screen-reader/](../device/screen-reader/). After changing it, run `device/screen-reader/build.sh`, which needs the Android SDK, and commit the new `screen-reader.dex`.
 
 ### `MediaUtils` — screenshots & screen recording
 

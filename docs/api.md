@@ -293,6 +293,7 @@ Returns the manifest of the latest run as JSON, or `404` when there is none. It 
 | `status` | `running`, `completed`, `failed`, `stopped` | What happened to the agent |
 | `outcome` | `PASSED` | The agent finished and reported every step as passed |
 | | `FAILED` | At least one step or assertion failed |
+| | `HEALED` | A replay that passed only because the agent took over, see [`heal`](#post-runsrunidreplay) |
 | | `INCONCLUSIVE` | A step has no verdict, or the agent did not finish |
 | | `null` | The run is still in progress |
 | `steps` | list | `step`, `text`, `verdict` (`PASS`, `FAIL`, `MISSING`) and `reason` for each step |
@@ -343,11 +344,19 @@ The body is optional:
 | `values` | The values the report masked, such as a typed password, in the order they were used |
 | `setup`, `timeoutSeconds`, `deviceSerial` | As in [`POST /run-test`](#post-run-test). The original `setup` is not in the report, so send it again |
 | `credentials` | The credentials the recorded run typed by name. Without them the replay is refused with `400` |
+| `heal` | `true` lets the agent finish the run when an action no longer works. Default `false` |
 
 - Each action that worked is a step of the new report. Failed actions and those that only looked at the screen are left out.
 - Elements are found by name, for up to 10 seconds. Of several with the same name, the one nearest to the recorded tap is used. One with no name is tapped by position.
 - The checks the agent made are made again. The replay stops at the first action that no longer works, or when the app crashes, and its `outcome` is `FAILED`.
 - A system dialog that does not come back is skipped.
+
+With `heal`, the agent takes over on the screen where the replay stopped. It gets the recorded actions that are left as its steps:
+
+- An action may be done in another way. A check must still hold as recorded.
+- When every step passes, the `outcome` is `HEALED`, not `PASSED`, and `healedFrom` holds the step where the agent took over. The app has changed, so look at the difference and record the scenario again.
+- This calls the model from that step on. `values` are never sent to it: a private text that is still to be typed fails its step.
+- A crash, or an app that does not start, is never healed.
 
 A failed replay means that the app no longer follows the recorded path. That can be a bug or an intended change, so run the scenario itself before you report one.
 

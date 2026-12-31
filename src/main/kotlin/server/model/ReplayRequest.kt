@@ -13,7 +13,9 @@ data class ReplayRequest(
     val timeoutSeconds: Int? = null,
     val deviceSerial: String? = null,
     /** The credentials the recorded run typed by name. */
-    val credentials: Map<String, String> = emptyMap()
+    val credentials: Map<String, String> = emptyMap(),
+    /** Lets the agent finish the run when an action no longer works. This calls the model. */
+    val heal: Boolean = false
 )
 
 /** The values were masked for a reason, so they are masked in the new report too. */
@@ -22,7 +24,8 @@ fun ReplayRequest.toRunOptions() = RunOptions(
     timeoutSeconds = timeoutSeconds,
     setup = setup,
     deviceSerial = deviceSerial?.takeIf { it.isNotBlank() },
-    credentials = credentials
+    credentials = credentials,
+    heal = heal
 )
 
 fun ReplayRequest.validate(): List<String> = runErrors(setup, timeoutSeconds) + Credentials.errors(credentials, texts = emptyList())

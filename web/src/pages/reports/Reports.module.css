@@ -53,6 +53,7 @@
   color: var(--bad);
 }
 
+.status[data-status='healed'],
 .status[data-status='stopped'] {
   background: var(--warn-soft);
   color: var(--warn);
@@ -200,6 +201,7 @@
   color: var(--bad);
 }
 
+.historyStatus[data-status='healed'],
 .historyStatus[data-status='stopped'] {
   color: var(--warn);
 }
