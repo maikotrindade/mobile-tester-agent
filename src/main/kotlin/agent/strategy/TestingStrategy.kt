@@ -9,6 +9,7 @@ import ai.koog.agents.core.dsl.extension.nodeLLMRequest
 import ai.koog.agents.core.dsl.extension.nodeLLMSendToolResults
 import ai.koog.agents.core.dsl.extension.onTextMessage
 import ai.koog.agents.core.dsl.extension.onToolCalls
+import ai.koog.prompt.message.MessagePart
 
 object TestingStrategy {
     private const val CHARS_PER_TOKEN = 4
@@ -21,10 +22,12 @@ object TestingStrategy {
     /**
      * @param compressAbove token usage above which old screens are shortened and, when that frees too little,
      * the history is summarized. Null to never change the history.
+     * @param hide applied to every tool result before the model gets it
      */
-    fun create(compressAbove: Int?, parallelTools: Boolean) = strategy<String, String>("TestingStrategy") {
+    fun create(compressAbove: Int?, parallelTools: Boolean, hide: (String) -> String = { it }) = strategy<String, String>("TestingStrategy") {
         val nodeCallLLM by nodeLLMRequest()
         val nodeExecuteToolMultiple by nodeExecuteTools(parallel = parallelTools)
+        val nodeHideSecrets by node<ReceivedToolResults, ReceivedToolResults> { it.hiding(hide) }
         val nodeSendToolResultMultiple by nodeLLMSendToolResults()
         // Changing history costs the provider's prompt cache, so it happens only above the threshold, like compression.
         val nodeTrimScreens by node<ReceivedToolResults, Trimmed> { results ->
@@ -50,8 +53,10 @@ object TestingStrategy {
                     onTextMessage { true }
         )
 
+        edge(nodeExecuteToolMultiple forwardTo nodeHideSecrets)
+
         edge(
-            (nodeExecuteToolMultiple forwardTo nodeTrimScreens)
+            (nodeHideSecrets forwardTo nodeTrimScreens)
                     onCondition { llm.readSession { compressAbove != null && prompt.latestTokenUsage > compressAbove } }
         )
 
@@ -70,7 +75,7 @@ object TestingStrategy {
         edge(nodeCompressHistory forwardTo nodeSendToolResultMultiple)
 
         edge(
-            (nodeExecuteToolMultiple forwardTo nodeSendToolResultMultiple)
+            (nodeHideSecrets forwardTo nodeSendToolResultMultiple)
                     onCondition { llm.readSession { compressAbove == null || prompt.latestTokenUsage <= compressAbove } }
         )
 
@@ -84,4 +89,11 @@ object TestingStrategy {
                     onTextMessage { true }
         )
     }
+
+    private fun ReceivedToolResults.hiding(hide: (String) -> String) = copy(toolResults.map { result ->
+        result.copy(
+            output = hide(result.output),
+            parts = result.parts?.map { if (it is MessagePart.Text) it.copy(text = hide(it.text)) else it }
+        )
+    })
 }

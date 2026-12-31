@@ -18,7 +18,9 @@ data class ExploreRequest(
     /** Values to mask in the report, the logs and the response. */
     val secrets: List<String> = emptyList(),
     /** Serial from GET /devices. Null lets the backend choose. */
-    val deviceSerial: String? = null
+    val deviceSerial: String? = null,
+    /** Values to type by name. The model only gets the names. */
+    val credentials: Map<String, String> = emptyMap()
 )
 
 @Serializable

@@ -5,6 +5,8 @@ import agent.executor.ModelCatalog
 
 data class MobileTesterConfig(
     var model: AgentModel = ModelCatalog.default,
+    /** Checks the steps that the agent passed. Null for no check. */
+    var verdictModel: AgentModel? = null,
     var llmTemperature: Double = 0.0,
     var maxAgentIterations: Int = 80,
     var maxOutputTokens: Int? = null,

@@ -93,6 +93,7 @@ Detailed design lives in [docs/](docs/):
 | [AI Agent](docs/ai-agent.md) | Strategy graph, system prompt, LLM models |
 | [Tools](docs/tools.md) | Full `MobileTestTools` catalog and ADB/UiAutomator utilities |
 | [AI Skills](docs/ai-skills.md) | Skills for Claude, Codex, Gemini and Grok that write and maintain E2E tests |
+| [MCP server](docs/mcp.md) | Run tests and read reports from Claude Code, Cursor or Codex |
 | [Frontend (web)](docs/frontend.md) | React 19 + Vite dashboard, theming, i18n, Firestore |
 | [Dependencies](docs/dependencies.md) | Every third-party library used in backend and frontend |
 

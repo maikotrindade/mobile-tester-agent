@@ -20,7 +20,8 @@ Runs a single test scenario on the connected device. **Synchronous** — the res
 | `packageName` | string | yes | Platform-native app identifier — Android package id, iOS bundle id, or the bundle/package of a React Native app (e.g. `com.example.myapp`). Supplied by the caller; the backend has no hardcoded default and rejects the request with `400` if it is blank. |
 | `steps` | string[] | yes | Ordered list of natural-language steps the agent will execute |
 | `assertions` | object[] | no | Checks decided by code, not by the LLM. See [assertions.md](assertions.md) |
-| `secrets` | string[] | no | Values to mask in the report, the logs and the response, such as a test password |
+| `secrets` | string[] | no | Values to mask in the report, the logs and the response, such as a name in the test data. The model still sees them |
+| `credentials` | object | no | Values the agent types by name, such as `{"login.password": "..."}`. See [Credentials](#credentials) |
 | `setup` | object | no | State the app starts from. `clearData: true` **erases the app's data on the device**, as on a fresh install. `grantPermissions` lists runtime permissions to grant, such as `android.permission.CAMERA`. If the setup fails, the run ends before the LLM is called |
 | `timeoutSeconds` | int | no | Ends the run as failed when the agent works longer than this. No limit by default. An adb command that is under way finishes first |
 | `persona` | string | no | Id of a [persona](#get-personas). The phone is set up for it during the run, then put back |
@@ -29,6 +30,14 @@ Runs a single test scenario on the connected device. **Synchronous** — the res
 Text typed into a password-like field, `password: value` pairs, `Authorization` values and URL queries are masked even when they are not listed. **Screenshots and recordings are not masked.**
 
 Defined in [server/model/AgentRequest.kt](../src/main/kotlin/server/model/AgentRequest.kt).
+
+### Credentials
+
+The model gets the names in `credentials`, never the values. It types one with the [`typeSecret`](tools.md) tool. Where a value shows up on screen, the model reads its name instead, such as `<login.password>`. Values are masked in the report, the logs and the response, like `secrets`.
+
+- Write the name in the steps, not the value. A request with a value in the goal or a step is refused with `400`.
+- A name has letters, digits, `.`, `_` and `-`, and starts with a letter. A value has 4 characters or more, because shorter ones cannot be hidden reliably.
+- A value that the app shows in another form, such as `1234 5678` for `12345678`, is not recognised.
 
 ### Example
 
@@ -41,10 +50,11 @@ curl -X POST http://localhost:8080/run-test \
     "steps": [
       "Tap the Login button on the home screen",
       "Enter username test@example.com",
-      "Enter password hunter2",
+      "Enter login.password in the password field",
       "Tap Submit",
       "Verify the Profile screen is visible"
-    ]
+    ],
+    "credentials": { "login.password": "hunter2" }
   }'
 ```
 
@@ -90,6 +100,7 @@ Explores the app toward a goal, with no steps, and records the problems it meets
 | `persona` | string | if no `goal` | Id from [`GET /personas`](#get-personas) |
 | `maxActions` | int | no | Action budget given to the agent, 5 to 100. Default 30 |
 | `secrets` | string[] | no | Values to mask in the report, the logs and the response |
+| `credentials` | object | no | Values the agent types by name. See [Credentials](#credentials) |
 | `deviceSerial` | string | no | Device to run on, as in `/run-test` |
 
 ```bash
@@ -282,14 +293,16 @@ Returns the manifest of the latest run as JSON, or `404` when there is none. It 
 | `status` | `running`, `completed`, `failed`, `stopped` | What happened to the agent |
 | `outcome` | `PASSED` | The agent finished and reported every step as passed |
 | | `FAILED` | At least one step or assertion failed |
-| | `INCONCLUSIVE` | A step has no verdict, or the agent did not finish |
+| | `HEALED` | A replay that passed only because the agent took over, see [`heal`](#post-runsrunidreplay) |
+| | `INCONCLUSIVE` | A step has no verdict or is disputed, or the agent did not finish |
 | | `null` | The run is still in progress |
-| `steps` | list | `step`, `text`, `verdict` (`PASS`, `FAIL`, `MISSING`) and `reason` for each step |
+| `steps` | list | `step`, `text`, `verdict` (`PASS`, `FAIL`, `MISSING`, or `DISPUTED` by the [verdict check](ai-agent.md#verdict-check)) and `reason` for each step |
 | `assertions` | list | `id`, `type`, `passed`, `detail` and `weight` for each [assertion](assertions.md) |
 | `score` | 0 to 1, or `null` | Weighted share of the assertions that passed |
 | `finalOutput` | string or `null` | The agent's closing summary |
 | `error` | string or `null` | Why the agent failed |
 | `model` | string or `null` | Model that answered the last LLM call |
+| `verdictModel` | string or `null` | Model that checked the verdicts, when that is on |
 | `durationMs` | number or `null` | Wall-clock time of the run |
 | `usage` | object | `llmCalls`, `inputTokens`, `outputTokens`, `totalTokens`, as reported by the provider |
 | `toolCalls` | object | Number of calls per tool, counted even when logs are off |
@@ -331,11 +344,22 @@ The body is optional:
 |---|---|
 | `values` | The values the report masked, such as a typed password, in the order they were used |
 | `setup`, `timeoutSeconds`, `deviceSerial` | As in [`POST /run-test`](#post-run-test). The original `setup` is not in the report, so send it again |
+| `credentials` | The credentials the recorded run typed by name. Without them the replay is refused with `400` |
+| `heal` | `true` lets the agent finish the run when an action no longer works. Default `false` |
 
 - Each action that worked is a step of the new report. Failed actions and those that only looked at the screen are left out.
 - Elements are found by name, for up to 10 seconds. Of several with the same name, the one nearest to the recorded tap is used. One with no name is tapped by position.
 - The checks the agent made are made again. The replay stops at the first action that no longer works, or when the app crashes, and its `outcome` is `FAILED`.
 - A system dialog that does not come back is skipped.
+
+A run that used `askScreen` cannot be replayed, because its answers came from a model.
+
+With `heal`, the agent takes over on the screen where the replay stopped. It gets the recorded actions that are left as its steps:
+
+- An action may be done in another way. A check must still hold as recorded.
+- When every step passes, the `outcome` is `HEALED`, not `PASSED`, and `healedFrom` holds the step where the agent took over. The app has changed, so look at the difference and record the scenario again.
+- This calls the model from that step on. `values` are never sent to it: a private text that is still to be typed fails its step.
+- A crash, or an app that does not start, is never healed.
 
 A failed replay means that the app no longer follows the recorded path. That can be a bug or an intended change, so run the scenario itself before you report one.
 
@@ -383,6 +407,7 @@ Each call replaces the **whole** configuration: a field left out goes back to it
 | Field | Type | Default | Description |
 |---|---|---|---|
 | `executorInfoId` | string | `"Gemini3Pro"` | `provider:model`, case-sensitive, such as `anthropic:claude-opus-5-6`. See [`GET /models`](#get-models) |
+| `verdictExecutorInfoId` | string or null | `null` | A second model that checks the steps the agent passed, as `provider:model`. See [Verdict check](ai-agent.md#verdict-check) |
 | `llmTemperature` | double | `0.0` | From 0 to 2. Not sent to models that reject it |
 | `maxOutputTokens` | int or null | `null` | At least 256. `null` uses the default: 16000 for Anthropic, the client's own default elsewhere |
 | `maxAgentIterations` | int | `50` | From 1 to 200. Hard cap on agent steps before it gives up |

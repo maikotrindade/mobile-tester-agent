@@ -17,8 +17,8 @@ export interface ReportEvent {
 export interface StepResult {
   step: number;
   text: string;
-  /** `MISSING` when the agent said nothing about the step. */
-  verdict: 'PASS' | 'FAIL' | 'MISSING';
+  /** `MISSING` when the agent said nothing about the step, `DISPUTED` when a second model found no proof for its PASS. */
+  verdict: 'PASS' | 'FAIL' | 'MISSING' | 'DISPUTED';
   reason: string;
 }
 
@@ -64,11 +64,13 @@ export interface ReportManifest {
   /** `completed` means the agent finished, not that every step passed. */
   status: 'running' | 'completed' | 'failed' | 'stopped';
   /** Null during a run, and for an exploration, which has no steps to pass. */
-  outcome: 'PASSED' | 'FAILED' | 'INCONCLUSIVE' | null;
+  outcome: 'PASSED' | 'FAILED' | 'INCONCLUSIVE' | 'HEALED' | null;
   steps: StepResult[];
   assertions: AssertionResult[];
   error?: string | null;
   model?: string | null;
+  /** Model that checked the verdicts of the agent. */
+  verdictModel?: string | null;
   usage: { totalTokens: number };
   toolCalls: Record<string, number>;
   videoChunks: string[];
@@ -78,6 +80,8 @@ export interface ReportManifest {
   events: ReportEvent[];
   /** Missing in reports written by an older backend. */
   mode?: 'scenario' | 'explore' | 'replay';
+  /** The step of a replay from which the agent took over. */
+  healedFrom?: number | null;
   persona?: string | null;
   /** The run was cut short because its actions kept showing the same screens. */
   stuck?: boolean;

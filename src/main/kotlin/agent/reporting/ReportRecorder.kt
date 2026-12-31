@@ -14,6 +14,7 @@ import agent.tool.mobile.health.AppProblem
 import agent.tool.mobile.health.CrashMonitor
 import agent.tool.mobile.health.LoopGuard
 import agent.tool.mobile.test.utils.AdbUtils
+import agent.tool.mobile.test.utils.ScreenReader
 import io.github.cdimascio.dotenv.dotenv
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.JsonObject
@@ -61,7 +62,11 @@ data class ReportManifest(
     val findings: MutableList<Finding> = mutableListOf(),
     /** The run was cut short because its actions kept showing the same screens. */
     var stuck: Boolean = false,
+    /** The step of a replay from which the agent took over. */
+    var healedFrom: Int? = null,
     var model: String? = null,
+    /** Model that checked the verdicts of the agent. */
+    var verdictModel: String? = null,
     var durationMs: Long? = null,
     var usage: TokenUsage = TokenUsage(),
     var toolCalls: Map<String, Int> = emptyMap(),
@@ -99,6 +104,7 @@ object ReportRecorder {
     @Volatile private var manifest: ReportManifest? = null
     private var trace = RunTrace()
     private var assertions: List<Assertion> = emptyList()
+    private var disputes: Map<Int, String> = emptyMap()
     @Volatile private var redactor = Redactor()
     @Volatile private var eventCounter: Int = 0
     @Volatile private var screenshotCounter: Int = 0
@@ -120,8 +126,9 @@ object ReportRecorder {
         if (config.recordingEnabled) videoDir.mkdirs()
 
         trace = RunTrace()
-        redactor = Redactor(options.secrets)
+        redactor = Redactor(options.masked)
         assertions = options.assertions
+        disputes = emptyMap()
         eventCounter = 0
         screenshotCounter = 0
         manifest = ReportManifest(
@@ -153,11 +160,17 @@ object ReportRecorder {
     }
 
     @Synchronized
-    fun recordLlmCall(model: String, inputTokens: Int?, outputTokens: Int?, totalTokens: Int?) {
+    fun recordLlmCall(model: String?, inputTokens: Int?, outputTokens: Int?, totalTokens: Int?) {
         val m = manifest ?: return
         trace.usage = trace.usage.plus(inputTokens, outputTokens, totalTokens)
-        m.model = model
+        if (model != null) m.model = model
         m.usage = trace.usage
+        flush()
+    }
+
+    @Synchronized
+    fun recordHealing(step: Int) {
+        manifest?.healedFrom = step
         flush()
     }
 
@@ -261,11 +274,23 @@ object ReportRecorder {
         return localName
     }
 
+    /** The steps with what [summary] says about them, and the tool calls so far with secrets masked. */
+    @Synchronized
+    fun claims(summary: String): Pair<List<StepVerdict>, List<ToolCall>> =
+        StepVerdicts.parse(summary, manifest?.steps.orEmpty().map { it.text }) to trace.toolCalls.map(redactor::redact)
+
+    @Synchronized
+    fun recordVerdictCheck(model: String, disputes: Map<Int, String>) {
+        manifest?.verdictModel = model
+        this.disputes = disputes
+    }
+
     /** Closes the run. Only the first call counts, so a later, vaguer failure cannot hide the cause. */
     @Synchronized
     fun endRun(status: String, finalOutput: String? = null, error: String? = null) {
         val m = manifest ?: return
         if (m.endedAt != null) return
+        ScreenReader.close() // the final screen is read with uiautomator, which needs the connection
         videoChunker?.stop()
         videoChunker = null
         recordProblems(CrashMonitor.all())
@@ -274,10 +299,11 @@ object ReportRecorder {
         m.status = status
         m.finalOutput = finalOutput
         m.error = error
-        m.steps = StepVerdicts.parse(finalOutput.orEmpty(), m.steps.map { it.text })
+        m.steps = StepVerdicts.dispute(StepVerdicts.parse(finalOutput.orEmpty(), m.steps.map { it.text }), disputes)
         m.assertions = checkAssertions(m, finalOutput)
         m.score = Assertions.score(m.assertions)
         m.outcome = if (m.mode == "explore") null else outcomeOf(status, m.steps, m.assertions)
+            .let { if (it == Outcome.PASSED && m.healedFrom != null) Outcome.HEALED else it }
         val now = Instant.now()
         m.endedAt = isoFmt.format(now)
         m.durationMs = Duration.between(Instant.parse(m.startedAt), now).toMillis()
