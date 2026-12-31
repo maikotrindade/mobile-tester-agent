@@ -17,7 +17,9 @@ data class AgentRequest(
     val timeoutSeconds: Int? = null,
     val setup: AppSetup = AppSetup(),
     /** Serial from GET /devices. Null lets the backend choose. */
-    val deviceSerial: String? = null
+    val deviceSerial: String? = null,
+    /** Values to type by name. The model only gets the names. */
+    val credentials: Map<String, String> = emptyMap()
 )
 
 fun AgentRequest.toRunOptions() = RunOptions(
@@ -25,5 +27,6 @@ fun AgentRequest.toRunOptions() = RunOptions(
     assertions = assertions,
     timeoutSeconds = timeoutSeconds,
     setup = setup,
-    deviceSerial = deviceSerial?.takeIf { it.isNotBlank() }
+    deviceSerial = deviceSerial?.takeIf { it.isNotBlank() },
+    credentials = credentials
 )

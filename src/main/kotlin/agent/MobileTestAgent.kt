@@ -3,6 +3,7 @@
 package agent
 
 import agent.exploration.ExplorationTools
+import agent.model.Credentials
 import agent.model.MobileTesterConfig
 import agent.model.RunOptions
 import agent.persona.DeviceSetup
@@ -27,6 +28,7 @@ import agent.tool.mobile.test.DeviceTools
 import agent.tool.mobile.test.DialogTools
 import agent.tool.mobile.test.GestureTools
 import agent.tool.mobile.test.MobileTestTools
+import agent.tool.mobile.test.SecretTools
 import agent.tool.mobile.test.StateTools
 import agent.tool.mobile.test.WaitTools
 import agent.tool.mobile.test.utils.AdbUtils
@@ -121,7 +123,7 @@ object MobileTestAgent {
         supervisorScope {
             val job = async(Dispatchers.IO) {
                 persona?.let { personaDevice.apply(it, recorded.packageName) }
-                val caller = ToolCaller(toolSets())
+                val caller = ToolCaller(toolSets(Credentials(options.credentials)))
                 val replayer = Replayer(call = caller::call)
                 val limit = options.timeoutSeconds?.seconds ?: Duration.INFINITE
                 val summary = withTimeoutOrNull(limit) { repeatActions(actions, replayer) }
@@ -163,8 +165,9 @@ object MobileTestAgent {
         }
     }
 
-    private fun toolSets(): List<ToolSet> =
-        listOf(MobileTestTools(), WaitTools(), GestureTools(), DialogTools(), StateTools(), DeviceTools(), AppHealthTools())
+    private fun toolSets(credentials: Credentials): List<ToolSet> =
+        listOf(MobileTestTools(), WaitTools(), GestureTools(), DialogTools(), StateTools(), DeviceTools(), AppHealthTools()) +
+                if (credentials.names.isEmpty()) emptyList() else listOf(SecretTools(credentials))
 
     /** Opens the report and gets the device ready. Returns what is wrong, with the report closed, or null to go on. */
     private fun prepare(
@@ -204,6 +207,7 @@ object MobileTestAgent {
         val model = config.model
         val executor = model.createExecutor(config.llmMaxAttempts)
         val resultDeferred = CompletableDeferred<String>()
+        val credentials = Credentials(options.credentials)
 
         prepare(goal, appPackage, steps, persona, options, if (exploring) "explore" else "scenario")?.let { problem ->
             executor.close()
@@ -225,7 +229,7 @@ object MobileTestAgent {
         )
 
         val toolRegistry = ToolRegistry {
-            toolSets().forEach { tools(it) }
+            toolSets(credentials).forEach { tools(it) }
             if (exploring) tools(ExplorationTools())
         }
 
@@ -233,7 +237,8 @@ object MobileTestAgent {
             promptExecutor = executor,
             strategy = TestingStrategy.create(
                 compressAbove = config.compressionThreshold.takeIf { config.compressHistory && model.supportsCompression },
-                parallelTools = config.parallelToolCalls
+                parallelTools = config.parallelToolCalls,
+                hide = credentials::hide
             ),
             agentConfig = agentConfig,
             toolRegistry = toolRegistry
@@ -297,6 +302,7 @@ object MobileTestAgent {
         val testScenario = buildString {
             appendLine("Goal: $goal")
             appendLine("App package (use this exact value for startTestingScenario): $appPackage")
+            if (credentials.names.isNotEmpty()) appendLine("Credentials, to type with typeSecret by name: ${credentials.names.joinToString()}")
             if (persona != null && deviceSetup != null) append(personaBrief(persona, deviceSetup))
             if (exploring) {
                 appendLine("Action budget: $maxActions actions (taps, swipes, typing, back). Looking at the screen is free.")
