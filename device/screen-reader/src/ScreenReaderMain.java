@@ -2,6 +2,7 @@ import android.app.UiAutomation;
 import android.graphics.Point;
 import android.hardware.display.DisplayManagerGlobal;
 import android.os.Bundle;
+import android.os.SystemClock;
 import android.view.Display;
 import android.view.accessibility.AccessibilityNodeInfo;
 import com.android.uiautomator.core.AccessibilityNodeInfoDumper;
@@ -59,6 +60,9 @@ public final class ScreenReaderMain {
 
     private static byte[] read(UiAutomationShellWrapper wrapper, File file) throws IOException {
         UiAutomation automation = wrapper.getUiAutomation();
+        // waitForIdle counts from the last change, however long ago, so on its own it would not wait for
+        // an app that has yet to react to a tap.
+        SystemClock.sleep(QUIET_MS);
         try {
             automation.waitForIdle(QUIET_MS, MAX_WAIT_MS);
         } catch (TimeoutException e) {
