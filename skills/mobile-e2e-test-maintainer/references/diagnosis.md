@@ -28,7 +28,7 @@ The screenshot shows the element, but the tools report it missing. Usual reasons
 
 - The label contains `&`, a quote, or `<`, which are escaped in the screen data.
 - An endless animation or a video blocks reading, and the agent worked from an older screen.
-- The text to type has accents, emoji or line breaks, which `inputText` refuses.
+- The text to type has accents, emoji or line breaks, and the field refused it: `inputText` returned `ERROR: cannot type ...`.
 
 The full list is in the sibling's [scenario-format.md](../../mobile-e2e-test-writer/references/scenario-format.md#limits-of-the-backends-tools).
 

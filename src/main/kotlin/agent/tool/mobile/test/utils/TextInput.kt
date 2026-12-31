@@ -1,6 +1,11 @@
 package agent.tool.mobile.test.utils
 
-/** Types into a field through `adb shell input`, replacing what it holds, and reads the field back. */
+import java.io.IOException
+
+/**
+ * Types into a field, replacing what it holds, and reads the field back. Plain ASCII goes through `adb shell input`,
+ * as key presses. Anything else is set by [ScreenReader], because `input` cannot type it.
+ */
 object TextInput {
     private const val KEY_BACK = 4
     private const val KEY_DELETE = 67
@@ -8,9 +13,6 @@ object TextInput {
     private const val KEYBOARD_MS = 500L
 
     fun type(selector: String, text: String, selectorType: String): String {
-        text.firstOrNull { it !in ' '..'~' }?.let {
-            return "ERROR: cannot type '$it': the device only accepts plain ASCII text on one line. Nothing was typed."
-        }
         val target = when (val found = UiAutomatorUtils.findTarget(selector, selectorType)) {
             is TargetLookup.Problem -> return found.message
             is TargetLookup.Found -> found.match
@@ -26,13 +28,23 @@ object TextInput {
         val earlier = focusedField(before)
         if (field != null && field.ref == earlier?.ref && !earlier.node.contains(target.node)) return notAField(selector)
 
-        val typed = AdbUtils.runAdb("shell", clearCommand(field?.value.orEmpty()) + typeCommand(text))
-        if (typed.contains("Error")) return "ERROR: input text failed: $typed"
+        var shown: String? = null
+        if (text.all { it in ' '..'~' }) {
+            val typed = AdbUtils.runAdb("shell", clearCommand(field?.value.orEmpty()) + typeCommand(text))
+            if (typed.contains("Error")) return "ERROR: input text failed: $typed"
+        } else {
+            try {
+                shown = ScreenReader.type(text)
+            } catch (e: IOException) {
+                hideKeyboard()
+                return "ERROR: cannot type text with accents, emoji or line breaks here: ${e.message}. Nothing was typed."
+            }
+        }
         hideKeyboard()
         val changes = UiAutomatorUtils.changesSince(before)
         // A ref means nothing in the report, so name the element it stands for.
         val name = if (selector.startsWith("@")) target.value else selector
-        return describe(name, text, focusedField(UiAutomatorUtils.lastScreen)?.node) + "\n" + changes
+        return describe(name, text, focusedField(UiAutomatorUtils.lastScreen)?.node, shown) + "\n" + changes
     }
 
     private fun notAField(selector: String) = "ERROR: '$selector' is not a text field: tapping it put no field in focus"
@@ -67,16 +79,21 @@ object TextInput {
 
     fun shellQuote(value: String) = "'" + value.replace("'", "'\\''") + "'"
 
-    /** Compares what was typed with what [field] shows. A password field only shows how long it is. */
-    fun describe(selector: String, text: String, field: UiNode?): String {
+    /**
+     * Compares what was typed with what [field] shows. A password field only shows how long it is.
+     *
+     * @param shown the text of the field when it is known exactly. A screen dump may change characters, such as line breaks.
+     */
+    fun describe(selector: String, text: String, field: UiNode?, shown: String? = null): String {
+        val value = shown ?: field?.text.orEmpty()
         val done = "OK: typed '$text' into '$selector'" + if (field?.password == true) " (password field)" else ""
         return when {
             field == null -> "$done. The field could not be read back."
-            field.text == text -> done
-            field.password && field.text.length == text.length -> done
-            field.password -> "$done, but the field shows ${field.text.length} characters instead of ${text.length}"
-            field.text.isEmpty() -> "ERROR: typed '$text' into '$selector', but the field is empty"
-            else -> "$done, but the field shows '${field.text}'"
+            value == text -> done
+            field.password && value.length == text.length -> done
+            field.password -> "$done, but the field shows ${value.length} characters instead of ${text.length}"
+            value.isEmpty() -> "ERROR: typed '$text' into '$selector', but the field is empty"
+            else -> "$done, but the field shows '$value'"
         }
     }
 }
