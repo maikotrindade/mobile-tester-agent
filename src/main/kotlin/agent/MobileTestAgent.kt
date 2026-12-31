@@ -6,6 +6,7 @@ import agent.exploration.ExplorationTools
 import agent.model.MobileTesterConfig
 import agent.model.RunOptions
 import agent.persona.DeviceSetup
+import agent.knowledge.AppMap
 import agent.persona.Persona
 import agent.persona.PersonaDevice
 import agent.persona.Personas
@@ -26,6 +27,7 @@ import agent.tool.mobile.test.DeviceSettings
 import agent.tool.mobile.test.DeviceTools
 import agent.tool.mobile.test.DialogTools
 import agent.tool.mobile.test.GestureTools
+import agent.tool.mobile.test.KnowledgeTools
 import agent.tool.mobile.test.MobileTestTools
 import agent.tool.mobile.test.StateTools
 import agent.tool.mobile.test.WaitTools
@@ -60,6 +62,9 @@ class AgentBusyException : IllegalStateException("A test is already running")
 data class RunResult(val runId: String, val message: String)
 
 object MobileTestAgent {
+    /** How many earlier runs of an app the agent learns its paths from. An older one may be from another version. */
+    private const val KNOWN_RUNS = 10
+
     private val runLock = Mutex()
     private val personaDevice = PersonaDevice()
 
@@ -224,9 +229,13 @@ object MobileTestAgent {
             maxAgentIterations = maxOf(config.maxAgentIterations, (maxActions ?: 0) * 8)
         )
 
+        // Another persona can mean another language, and so other labels.
+        val earlier = ReportRecorder.store.list().filter { it.packageName == appPackage && it.persona == persona?.id }
+        val routes = AppMap.of(earlier.take(KNOWN_RUNS))
         val toolRegistry = ToolRegistry {
             toolSets().forEach { tools(it) }
             if (exploring) tools(ExplorationTools())
+            if (routes.isNotEmpty()) tools(KnowledgeTools(routes))
         }
 
         val agent = AIAgent(
