@@ -75,6 +75,7 @@ Update the matching doc in the same pull request:
 | An assertion type | [docs/assertions.md](docs/assertions.md) |
 | The dashboard | [docs/frontend.md](docs/frontend.md) |
 | A skill or its runner | [docs/ai-skills.md](docs/ai-skills.md) |
+| The MCP server | [docs/mcp.md](docs/mcp.md) |
 | A dependency | [docs/dependencies.md](docs/dependencies.md) |
 | An environment variable | [.env.example](.env.example) and [docs/getting-started.md](docs/getting-started.md) |
 
@@ -90,6 +91,11 @@ CI runs these same checks. Run the ones for the parts you changed, from the repo
 ```bash
 # Skill runner scripts
 python3 -m unittest discover skills/tests
+```
+
+```bash
+# MCP server
+python3 -m unittest discover mcp/tests
 ```
 
 ```bash

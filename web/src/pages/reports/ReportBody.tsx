@@ -55,7 +55,7 @@ export function ReportBody({ manifest, children }: { manifest: ReportManifest; c
             <div><dt>{t('reports.duration')}</dt><dd>{formatDuration(manifest.durationMs)}</dd></div>
           )}
           {manifest.model && <div><dt>{t('reports.model')}</dt><dd><code>{manifest.model}</code></dd></div>}
-          {manifest.mode === 'replay' && <div><dt>{t('reports.model')}</dt><dd>{t('reports.replayed')}</dd></div>}
+          {manifest.mode === 'replay' && !manifest.healedFrom && <div><dt>{t('reports.model')}</dt><dd>{t('reports.replayed')}</dd></div>}
           <div><dt>{t('reports.toolCalls')}</dt><dd>{number(toolCalls)}</dd></div>
           {manifest.usage.totalTokens > 0 && <div><dt>{t('reports.tokens')}</dt><dd>{number(manifest.usage.totalTokens)}</dd></div>}
           {manifest.performance && (
@@ -67,6 +67,7 @@ export function ReportBody({ manifest, children }: { manifest: ReportManifest; c
           {typeof manifest.performance?.memoryMb === 'number' && <div><dt>{t('reports.memory')}</dt><dd>{number(manifest.performance.memoryMb)} MB</dd></div>}
         </dl>
         {status === 'completed' && !exploring && <p className={ui.help}>{t('reports.finishedNote')}</p>}
+        {manifest.healedFrom && <p className={styles.stuck}><Icon name="alert" />{t('reports.healed', { step: manifest.healedFrom })}</p>}
         {manifest.error && <p className={ui.error}><Icon name="alert" />{manifest.error}</p>}
         {manifest.stuck && <p className={styles.stuck}><Icon name="alert" />{t('reports.stuck')}</p>}
         {hasPath && (
