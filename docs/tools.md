@@ -305,10 +305,10 @@ The `@Tool` methods are thin wrappers — the real work lives in three utility o
 
 ### `ScreenReader` — fast screen reads
 
-[agent/tool/mobile/test/utils/ScreenReader.kt](../src/main/kotlin/agent/tool/mobile/test/utils/ScreenReader.kt) keeps a small program running on the device from the first read of a run to its end. It returns the same XML as `uiautomator dump`, because it calls the same system classes, but it does not start up again for each read. On an Android 16 emulator a read took 0.02–0.09 s on a still screen and 0.6–1.1 s right after an action, against 2.3 s.
+[agent/tool/mobile/test/utils/ScreenReader.kt](../src/main/kotlin/agent/tool/mobile/test/utils/ScreenReader.kt) keeps a small program running on the device from the first read of a run to its end. It returns the same XML as `uiautomator dump`, because it calls the same system classes, but it does not start up again for each read. On an Android 16 emulator a read took 0.6 s on a still screen and 1.0–1.2 s right after a tap, against 2.3 s.
 
 * Nothing is installed. A 4 KB file is pushed to `/data/local/tmp`, and the program ends when the run ends or the backend stops.
-* A screen that never stops moving is read as it is after 5 seconds.
+* Each read first waits until nothing has changed for half a second, counted from the request, so an app that has yet to react to a tap is not read too early. A screen that never stops moving is read as it is after about 5 seconds.
 * After two failures in a run, `uiautomator dump` is used until the run ends.
 * Android allows one such connection at a time, so running `uiautomator dump` yourself during a run fails. Accessibility services such as TalkBack are paused during a run.
 * The source is in [device/screen-reader/](../device/screen-reader/). After changing it, run `device/screen-reader/build.sh`, which needs the Android SDK, and commit the new `screen-reader.dex`.
