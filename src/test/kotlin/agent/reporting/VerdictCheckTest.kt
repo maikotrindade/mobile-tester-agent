@@ -1,8 +1,10 @@
 package agent.reporting
 
+import agent.model.Credentials
 import kotlin.test.Test
 import kotlin.test.assertContains
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
 class VerdictCheckTest {
@@ -37,5 +39,14 @@ class VerdictCheckTest {
         assertContains(brief, "Final screen: Profile | Sam")
         assertTrue(brief.length < 90_000)
         assertContains(VerdictCheck.brief("Sign in", claims, calls, null), "Final screen: could not be read")
+    }
+
+    @Test
+    fun `the brief holds no credential, also when the screen shortened it or changed its case`() {
+        val credentials = Credentials(mapOf("login.user" to "samantha@example.com"))
+        val calls = listOf(ToolCall("perceiveScreen", emptyMap(), "OK: 'samanth…' button, 'SAMANTHA@example.com' text"))
+        val brief = VerdictCheck.brief("Sign in", claims, calls, listOf("x".repeat(7_990), "samantha@example.com"), credentials)
+        assertFalse("samant" in brief.lowercase())
+        assertContains(brief, "<login.user>")
     }
 }

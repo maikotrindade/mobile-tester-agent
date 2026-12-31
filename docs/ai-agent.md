@@ -147,11 +147,11 @@ Step 2: FAIL — <one-line reason>
 
 The agent grades its own work. With `verdictExecutorInfoId` in [`POST /config`](api.md#post-config), a second model looks at a run in which every step passed. It did not take part, so it does not share the agent's assumptions. Use another model than the agent's.
 
-It gets the steps with the agent's claims, the recorded tool calls with what the device answered, and the final screen read by code. Secrets are masked. For each step it answers `PROVEN` or `UNPROVEN`:
+It gets the steps with the agent's claims, the recorded tool calls with what the device answered, and the final screen read by code. Secrets and credentials are masked. For each step it answers `PROVEN` or `UNPROVEN`:
 
 - An unproven step becomes `DISPUTED` in the report and in the response, with the reasons of both models. The run is `INCONCLUSIVE`, not `FAILED`: two models disagree, so a person has to look.
 - A step the answer leaves out, and every step when the check itself fails, is disputed too. A missing check is not a pass.
-- A run that already failed or has a step without a verdict is not checked, because its outcome cannot be a pass.
+- A run that already failed or has a step without a verdict is not checked, because its outcome cannot be a pass. A replay is not checked either, also when it was healed.
 
 This costs one more request per passed run. See [VerdictCheck.kt](../src/main/kotlin/agent/reporting/VerdictCheck.kt).
 

@@ -291,7 +291,7 @@ object MobileTestAgent {
             }
 
             onAgentCompleted { eventContext ->
-                val checked = if (exploring) null else checkVerdicts(goal, eventContext.result?.toString().orEmpty(), config)
+                val checked = if (exploring) null else checkVerdicts(goal, eventContext.result?.toString().orEmpty(), config, credentials)
                 ReportRecorder.endRun("completed", finalOutput = eventContext.result?.toString())
                 resultDeferred.complete(
                     if (eventContext.result != null) {
@@ -367,12 +367,12 @@ object MobileTestAgent {
     }
 
     /** Has a second model look at a run that passed. Returns the corrected summary when it disputes a step, or null. */
-    private suspend fun checkVerdicts(goal: String, summary: String, config: MobileTesterConfig): String? {
+    private suspend fun checkVerdicts(goal: String, summary: String, config: MobileTesterConfig, credentials: Credentials): String? {
         val model = config.verdictModel ?: return null
         val (steps, calls) = ReportRecorder.claims(summary)
         // A step that failed or has no verdict already decides the outcome.
         if (steps.isEmpty() || steps.any { it.verdict != Verdict.PASS }) return null
-        val disputes = VerdictCheck.disputes(model, config, goal, steps, calls)
+        val disputes = VerdictCheck.disputes(model, config, goal, steps, calls, credentials)
         ReportRecorder.recordVerdictCheck(model.llm.id, disputes)
         return if (disputes.isEmpty()) null else StepVerdicts.summary(StepVerdicts.dispute(steps, disputes))
     }
