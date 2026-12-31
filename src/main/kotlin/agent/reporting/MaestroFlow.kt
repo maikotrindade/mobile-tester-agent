@@ -26,7 +26,7 @@ object MaestroFlow {
     /** Tools that only look or wait: Maestro waits for each element by itself. */
     private val LOOKS = setOf(
         "findUiElementsByText", "perceiveScreen", "getScreenDump", "getScreenSize", "wait",
-        "waitForElement", "checkAppHealth", "auditAccessibility", "reportFinding", "hideKeyboard"
+        "waitForElement", "checkAppHealth", "auditAccessibility", "reportFinding", "hideKeyboard", "knownPaths"
     )
 
     fun of(report: ReportManifest): String {

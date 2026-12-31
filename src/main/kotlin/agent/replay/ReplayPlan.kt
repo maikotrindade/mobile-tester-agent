@@ -33,7 +33,7 @@ object ReplayPlan {
     /** The replay waits for each element by itself, and inputText hides the keyboard. */
     private val SKIPPED = setOf(
         "findUiElementsByText", "perceiveScreen", "getScreenDump", "getScreenSize",
-        "checkAppHealth", "auditAccessibility", "reportFinding", "hideKeyboard"
+        "checkAppHealth", "auditAccessibility", "reportFinding", "hideKeyboard", "knownPaths"
     )
     private val STATE_OF = Regex("""^OK: '(.*)' is \S+$""", RegexOption.DOT_MATCHES_ALL)
     private val DRAGGED = Regex("""^OK: dragged '(.*)' onto '(.*)'$""", RegexOption.DOT_MATCHES_ALL)

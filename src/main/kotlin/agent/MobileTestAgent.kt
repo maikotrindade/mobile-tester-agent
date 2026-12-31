@@ -7,6 +7,7 @@ import agent.model.Credentials
 import agent.model.MobileTesterConfig
 import agent.model.RunOptions
 import agent.persona.DeviceSetup
+import agent.knowledge.AppMap
 import agent.persona.Persona
 import agent.persona.PersonaDevice
 import agent.persona.Personas
@@ -32,6 +33,7 @@ import agent.tool.mobile.test.DeviceSettings
 import agent.tool.mobile.test.DeviceTools
 import agent.tool.mobile.test.DialogTools
 import agent.tool.mobile.test.GestureTools
+import agent.tool.mobile.test.KnowledgeTools
 import agent.tool.mobile.test.MobileTestTools
 import agent.tool.mobile.test.SecretTools
 import agent.tool.mobile.test.StateTools
@@ -71,6 +73,9 @@ class AgentBusyException : IllegalStateException("A test is already running")
 data class RunResult(val runId: String, val message: String)
 
 object MobileTestAgent {
+    /** How many earlier runs of an app the agent learns its paths from. An older one may be from another version. */
+    private const val KNOWN_RUNS = 10
+
     private val runLock = Mutex()
     private val personaDevice = PersonaDevice()
 
@@ -266,9 +271,13 @@ object MobileTestAgent {
         }
         val deviceSetup = persona?.let { personaDevice.apply(it, appPackage) }
 
+        // Another persona can mean another language, and so other labels.
+        val earlier = ReportRecorder.store.list().filter { it.packageName == appPackage && it.persona == persona?.id }
+        val routes = AppMap.of(earlier.take(KNOWN_RUNS))
         val toolRegistry = ToolRegistry {
             toolSets(credentials).forEach { tools(it) }
             if (exploring) tools(ExplorationTools())
+            if (routes.isNotEmpty()) tools(KnowledgeTools(routes))
             // A picture cannot be masked, so it would show the model a credential that is on screen.
             if (model.supportsVision && credentials.names.isEmpty()) tools(VisionTools(model, executor, llmParams(config)))
         }
