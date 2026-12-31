@@ -62,6 +62,8 @@ data class ReportManifest(
     /** The run was cut short because its actions kept showing the same screens. */
     var stuck: Boolean = false,
     var model: String? = null,
+    /** Model that checked the verdicts of the agent. */
+    var verdictModel: String? = null,
     var durationMs: Long? = null,
     var usage: TokenUsage = TokenUsage(),
     var toolCalls: Map<String, Int> = emptyMap(),
@@ -99,6 +101,7 @@ object ReportRecorder {
     @Volatile private var manifest: ReportManifest? = null
     private var trace = RunTrace()
     private var assertions: List<Assertion> = emptyList()
+    private var disputes: Map<Int, String> = emptyMap()
     @Volatile private var redactor = Redactor()
     @Volatile private var eventCounter: Int = 0
     @Volatile private var screenshotCounter: Int = 0
@@ -122,6 +125,7 @@ object ReportRecorder {
         trace = RunTrace()
         redactor = Redactor(options.secrets)
         assertions = options.assertions
+        disputes = emptyMap()
         eventCounter = 0
         screenshotCounter = 0
         manifest = ReportManifest(
@@ -153,10 +157,10 @@ object ReportRecorder {
     }
 
     @Synchronized
-    fun recordLlmCall(model: String, inputTokens: Int?, outputTokens: Int?, totalTokens: Int?) {
+    fun recordLlmCall(model: String?, inputTokens: Int?, outputTokens: Int?, totalTokens: Int?) {
         val m = manifest ?: return
         trace.usage = trace.usage.plus(inputTokens, outputTokens, totalTokens)
-        m.model = model
+        if (model != null) m.model = model
         m.usage = trace.usage
         flush()
     }
@@ -261,6 +265,17 @@ object ReportRecorder {
         return localName
     }
 
+    /** The steps with what [summary] says about them, and the tool calls so far with secrets masked. */
+    @Synchronized
+    fun claims(summary: String): Pair<List<StepVerdict>, List<ToolCall>> =
+        StepVerdicts.parse(summary, manifest?.steps.orEmpty().map { it.text }) to trace.toolCalls.map(redactor::redact)
+
+    @Synchronized
+    fun recordVerdictCheck(model: String, disputes: Map<Int, String>) {
+        manifest?.verdictModel = model
+        this.disputes = disputes
+    }
+
     /** Closes the run. Only the first call counts, so a later, vaguer failure cannot hide the cause. */
     @Synchronized
     fun endRun(status: String, finalOutput: String? = null, error: String? = null) {
@@ -274,7 +289,7 @@ object ReportRecorder {
         m.status = status
         m.finalOutput = finalOutput
         m.error = error
-        m.steps = StepVerdicts.parse(finalOutput.orEmpty(), m.steps.map { it.text })
+        m.steps = StepVerdicts.dispute(StepVerdicts.parse(finalOutput.orEmpty(), m.steps.map { it.text }), disputes)
         m.assertions = checkAssertions(m, finalOutput)
         m.score = Assertions.score(m.assertions)
         m.outcome = if (m.mode == "explore") null else outcomeOf(status, m.steps, m.assertions)

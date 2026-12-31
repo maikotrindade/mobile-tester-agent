@@ -9,8 +9,8 @@ import { Findings, Problems } from './Findings';
 import { Timeline } from './Timeline';
 import { fileUrl, formatDuration, runUrl, statusIcon } from './format';
 
-/** One step or assertion. [passed] is null when nothing was concluded about it. */
-function Result({ marker, name, detail, passed }: { marker: ReactNode; name: string; detail: string; passed: boolean | null }) {
+/** One step or assertion. [passed] is null when nothing was concluded about it, or when a second model disputes it. */
+function Result({ marker, name, detail, passed, disputed }: { marker: ReactNode; name: string; detail: string; passed: boolean | null; disputed?: boolean }) {
   const { t } = useLanguage();
   const verdict = passed === null ? undefined : passed ? 'passed' : 'failed';
   return (
@@ -18,7 +18,12 @@ function Result({ marker, name, detail, passed }: { marker: ReactNode; name: str
       <span className={styles.verdictNumber} data-verdict={verdict}>{marker}</span>
       <span>{name}</span>
       <span className={styles.verdictResult} data-verdict={verdict}>
-        {passed === null ? t('reports.noVerdict') : (
+        {disputed ? (
+          <>
+            <Icon name="alert" size={16} />
+            <span><strong>{t('reports.disputed')}</strong> · {detail}</span>
+          </>
+        ) : passed === null ? t('reports.noVerdict') : (
           <>
             <Icon name={passed ? 'check' : 'cross'} size={16} />
             <span><strong>{passed ? t('home.stepPassed') : t('home.stepFailed')}</strong>{detail && ` · ${detail}`}</span>
@@ -55,6 +60,7 @@ export function ReportBody({ manifest, children }: { manifest: ReportManifest; c
             <div><dt>{t('reports.duration')}</dt><dd>{formatDuration(manifest.durationMs)}</dd></div>
           )}
           {manifest.model && <div><dt>{t('reports.model')}</dt><dd><code>{manifest.model}</code></dd></div>}
+          {manifest.verdictModel && <div><dt>{t('reports.verdictModel')}</dt><dd><code>{manifest.verdictModel}</code></dd></div>}
           {manifest.mode === 'replay' && <div><dt>{t('reports.model')}</dt><dd>{t('reports.replayed')}</dd></div>}
           <div><dt>{t('reports.toolCalls')}</dt><dd>{number(toolCalls)}</dd></div>
           {manifest.usage.totalTokens > 0 && <div><dt>{t('reports.tokens')}</dt><dd>{number(manifest.usage.totalTokens)}</dd></div>}
@@ -94,7 +100,7 @@ export function ReportBody({ manifest, children }: { manifest: ReportManifest; c
           <ol className={styles.verdicts}>
             {manifest.steps.map((step) => (
               <Result key={step.step} marker={step.step} name={step.text} detail={step.reason}
-                passed={step.verdict === 'MISSING' ? null : step.verdict === 'PASS'} />
+                passed={step.verdict === 'PASS' ? true : step.verdict === 'FAIL' ? false : null} disputed={step.verdict === 'DISPUTED'} />
             ))}
           </ol>
         </section>

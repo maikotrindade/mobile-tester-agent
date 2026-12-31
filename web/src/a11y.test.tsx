@@ -320,6 +320,16 @@ describe('a replay report', () => {
     expect(screen.getByText('None: repeats a recorded run')).toBeVisible();
     expect(await violations()).toEqual([]);
   });
+
+  it('shows why a second model does not accept a passed step', async () => {
+    const steps = [{ step: 1, text: 'Check the profile', verdict: 'DISPUTED', reason: 'still on Login' }];
+    serve({ ...manifest, outcome: 'INCONCLUSIVE', steps, verdictModel: 'claude-opus-5-6' });
+    await show('/reports');
+    expect(screen.getByText('Not proven')).toBeVisible();
+    expect(screen.getByText(/still on Login/)).toBeVisible();
+    expect(screen.getByText('claude-opus-5-6')).toBeVisible();
+    expect(await violations()).toEqual([]);
+  });
 });
 
 describe('navigation', () => {
@@ -352,11 +362,12 @@ describe('settings', () => {
     expect(screen.queryByRole('spinbutton', { name: /Compress above/ })).toBeNull();
     const key = screen.getByLabelText('Anthropic API key');
     fireEvent.change(key, { target: { value: 'secret-value' } });
+    fireEvent.change(screen.getByRole('combobox', { name: /Second model/ }), { target: { value: 'anthropic:claude-opus-5-6' } });
     expect(await violations()).toEqual([]);
     await save();
 
     expect(sent('/api/api-keys')).toEqual([{ provider: 'anthropic', apiKey: 'secret-value' }]);
-    expect(sent('/api/config')).toMatchObject([{ executorInfoId: 'anthropic:claude-opus-5-6', maxOutputTokens: null, llmMaxAttempts: 3 }]);
+    expect(sent('/api/config')).toMatchObject([{ executorInfoId: 'anthropic:claude-opus-5-6', verdictExecutorInfoId: 'anthropic:claude-opus-5-6', maxOutputTokens: null, llmMaxAttempts: 3 }]);
     expect(JSON.stringify(sent('/api/config'))).not.toContain('secret-value');
     expect(JSON.stringify({ ...localStorage })).not.toContain('secret-value');
     expect(key).toHaveValue('');

@@ -14,6 +14,7 @@ const read = (key: string, fallback: string) => localStorage.getItem(key) || fal
 
 const loadSettings = () => ({
   executorInfoId: read('executorInfoId', ''),
+  verdictExecutorInfoId: read('verdictExecutorInfoId', ''),
   // Older versions allowed values that no provider accepts.
   llmTemperature: String(Math.min(1, Number(read('llmTemperature', '0.2')))),
   maxAgentIterations: read('maxAgentIterations', '50'),
@@ -120,6 +121,7 @@ const Settings = () => {
         body: JSON.stringify({
           ...form,
           executorInfoId: modelId.trim(),
+          verdictExecutorInfoId: form.verdictExecutorInfoId || null,
           llmTemperature: Number(form.llmTemperature),
           maxAgentIterations: Number(form.maxAgentIterations),
           maxOutputTokens: form.maxOutputTokens.trim() ? Number(form.maxOutputTokens) : null,
@@ -249,6 +251,19 @@ const Settings = () => {
       <Section title={t('settings.harnessSection')}>
         {number('maxAgentIterations', t('settings.maxIterationsLabel'), t('settings.maxIterationsHelp'), { min: 1, max: 200 })}
         {number('llmMaxAttempts', t('settings.attemptsLabel'), t('settings.attemptsHelp'), { min: 1, max: 10 })}
+        <div className={ui.field}>
+          <label htmlFor="verdictExecutorInfoId" className={ui.label}>{t('settings.verdictModelLabel')}</label>
+          <select className={ui.input} {...describe('verdictExecutorInfoId')} value={form.verdictExecutorInfoId} onChange={(e) => set('verdictExecutorInfoId', e.target.value)}>
+            <option value="">{t('settings.verdictModelOff')}</option>
+            {!catalog && form.verdictExecutorInfoId && <option value={form.verdictExecutorInfoId}>{form.verdictExecutorInfoId}</option>}
+            {catalog?.providers.map((p) => (
+              <optgroup key={p.id} label={p.name}>
+                {p.models.map((m) => <option key={m.id} value={m.id}>{m.name}</option>)}
+              </optgroup>
+            ))}
+          </select>
+          {notes('verdictExecutorInfoId', t('settings.verdictModelHelp'))}
+        </div>
         {checkbox('parallelToolCalls', t('settings.parallelLabel'), t('settings.parallelHelp'))}
         {checkbox('compressHistory', t('settings.compressLabel'), t(compressionOff ? 'settings.compressOff' : 'settings.compressHelp'))}
         {form.compressHistory && !compressionOff && number('compressionThreshold', t('settings.thresholdLabel'), t('settings.thresholdHelp'), { min: 2000 })}
