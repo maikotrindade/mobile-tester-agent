@@ -266,7 +266,8 @@ object MobileTestAgent {
         val toolRegistry = ToolRegistry {
             toolSets(credentials).forEach { tools(it) }
             if (exploring) tools(ExplorationTools())
-            if (model.supportsVision) tools(VisionTools(model, executor, llmParams(config)))
+            // A picture cannot be masked, so it would show the model a credential that is on screen.
+            if (model.supportsVision && credentials.names.isEmpty()) tools(VisionTools(model, executor, llmParams(config)))
         }
 
         val agent = createAgent(
