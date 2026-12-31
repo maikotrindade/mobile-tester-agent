@@ -5,6 +5,7 @@ export const statusIcon: Record<ReportStatus, IconName> = {
   running: 'play',
   completed: 'dot',
   passed: 'check',
+  healed: 'alert',
   failed: 'cross',
   stopped: 'stop',
 };
