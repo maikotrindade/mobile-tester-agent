@@ -1,12 +1,18 @@
 package agent.tool.mobile.test.utils
 
 import java.io.File
+import java.io.IOException
 import java.io.InputStream
 import java.io.OutputStream
+import java.util.Base64
 import java.util.concurrent.CompletableFuture
+import java.util.concurrent.ExecutionException
 import java.util.concurrent.TimeUnit
 
-/** One conversation with the program in `device/screen-reader`: a line asks for the screen, the answer is its XML. */
+/** The program works, but could not do this. */
+class RefusedException(message: String) : IOException(message)
+
+/** One conversation with the program in `device/screen-reader`: a line asks for something, the answer is a text. */
 class ScreenReaderSession(
     private val input: InputStream,
     private val output: OutputStream,
@@ -16,11 +22,16 @@ class ScreenReaderSession(
     fun awaitReady() = within { check(line() == "READY") { "the screen reader did not start" } }
 
     /** The screen as `uiautomator dump` writes it. Throws when it could not be read. */
-    fun read(): String = within {
-        output.write('\n'.code)
+    fun read(): String = ask("")
+
+    /** Replaces the text of the focused field and returns what it holds then. Throws [RefusedException] when it cannot. */
+    fun type(text: String): String = ask("TYPE " + Base64.getEncoder().encodeToString(text.toByteArray()))
+
+    private fun ask(request: String): String = within {
+        output.write("$request\n".toByteArray())
         output.flush()
         val header = line()
-        val size = header.removePrefix("OK ").toIntOrNull() ?: error(header)
+        val size = header.removePrefix("OK ").toIntOrNull() ?: throw RefusedException(header.removePrefix("ERROR "))
         val xml = input.readNBytes(size)
         check(xml.size == size) { "the answer was cut short" }
         xml.toString(Charsets.UTF_8)
@@ -76,6 +87,25 @@ object ScreenReader {
             println("Screen reader failed, using uiautomator dump: ${e.cause?.message ?: e.message ?: e}")
             disconnect()
             null
+        }
+    }
+
+    /**
+     * Replaces the text of the focused field, with any characters. `adb shell input text` only knows plain ASCII.
+     * Returns what the field holds then. Throws when nothing was typed.
+     */
+    @Synchronized
+    fun type(text: String): String {
+        if (!enabled || failures >= MAX_FAILURES) throw IOException("the program on the device is not running")
+        try {
+            return (session ?: start()).type(text)
+        } catch (e: Exception) {
+            val cause = (e as? ExecutionException)?.cause ?: e
+            if (cause !is RefusedException) {
+                failures++
+                disconnect()
+            }
+            throw IOException(cause.message ?: cause.toString())
         }
     }
 

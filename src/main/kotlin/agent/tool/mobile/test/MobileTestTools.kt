@@ -247,7 +247,7 @@ class MobileTestTools : ToolSet {
     fun inputText(
         @LLMDescription("A ref from perceiveScreen ('@e5'), or the field's label, text, content-desc, or resource-id. Required.")
         fieldSelector: String = "",
-        @LLMDescription("The full text the field should hold. One line of plain ASCII. Required.")
+        @LLMDescription("The full text the field should hold. Accents, emoji and line breaks are fine. Required.")
         text: String = "",
         @LLMDescription("Attribute to match on: 'text', 'content-desc', 'resource-id', or 'any' (default).")
         selectorType: String = "any"
