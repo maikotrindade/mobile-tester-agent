@@ -1,0 +1,96 @@
+name: Release
+
+# A version tag publishes a release. A manual run is a rehearsal: it checks and builds, but publishes nothing.
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  tests:
+    uses: ./.github/workflows/test.yml
+
+  web:
+    uses: ./.github/workflows/web.yml
+
+  release:
+    name: Build and publish
+    needs: [tests, web]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write      # create the release
+      id-token: write      # sign the provenance
+      attestations: write  # store the provenance
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Check that the tag is on main
+        if: github.event_name == 'push'
+        run: git merge-base --is-ancestor "$GITHUB_SHA" origin/main
+
+      - name: Check the version and extract the release notes
+        run: |
+          if [ "$GITHUB_EVENT_NAME" = push ]; then
+            scripts/release-notes.sh "$GITHUB_REF_NAME" > notes.md
+          else
+            scripts/release-notes.sh > notes.md
+          fi
+          cat notes.md
+          echo "VERSION=$(sed -n 's/^version = "\(.*\)"$/\1/p' build.gradle.kts)" >> "$GITHUB_ENV"
+
+      - name: Set up JDK 21
+        uses: actions/setup-java@v4
+        with:
+          distribution: corretto
+          java-version: '21'
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+
+      - name: Build the runnable jar
+        run: |
+          ./gradlew buildFatJar --no-daemon
+          mkdir release
+          cp build/libs/mobile-tester-agent-all.jar "release/mobile-tester-agent-$VERSION.jar"
+          cd release && sha256sum *.jar > SHA256SUMS
+
+      - name: Check that the jar starts
+        run: |
+          dir=$(mktemp -d)
+          echo "HOME_PATH=$dir" > "$dir/.env"
+          jar="$PWD/release/mobile-tester-agent-$VERSION.jar"
+          cd "$dir"
+          java -jar "$jar" > server.log 2>&1 &
+          curl -sSf --retry 30 --retry-delay 1 --retry-all-errors -o /dev/null http://localhost:8080/models ||
+            { cat server.log; exit 1; }
+          kill $!
+
+      - name: Keep the rehearsal build
+        if: github.event_name != 'push'
+        uses: actions/upload-artifact@v4
+        with:
+          name: release-rehearsal
+          path: |
+            release/
+            notes.md
+
+      - name: Sign the provenance of the jar
+        if: github.event_name == 'push'
+        uses: actions/attest-build-provenance@v4
+        with:
+          subject-path: release/*.jar
+
+      - name: Publish the GitHub release
+        if: github.event_name == 'push'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          prerelease=()
+          if [[ $VERSION == *-* ]]; then prerelease=(--prerelease); fi
+          gh release create "$GITHUB_REF_NAME" release/* --verify-tag \
+            --title "$GITHUB_REF_NAME" --notes-file notes.md --generate-notes "${prerelease[@]}"
