@@ -14,6 +14,7 @@ import agent.tool.mobile.health.AppProblem
 import agent.tool.mobile.health.CrashMonitor
 import agent.tool.mobile.health.LoopGuard
 import agent.tool.mobile.test.utils.AdbUtils
+import agent.tool.mobile.test.utils.ScreenReader
 import io.github.cdimascio.dotenv.dotenv
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.JsonObject
@@ -266,6 +267,7 @@ object ReportRecorder {
     fun endRun(status: String, finalOutput: String? = null, error: String? = null) {
         val m = manifest ?: return
         if (m.endedAt != null) return
+        ScreenReader.close() // the final screen is read with uiautomator, which needs the connection
         videoChunker?.stop()
         videoChunker = null
         recordProblems(CrashMonitor.all())
